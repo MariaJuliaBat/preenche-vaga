@@ -1,0 +1,167 @@
+{
+  "name": "Preenche-Vaga",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "260eb58f-178b-4409-a50a-d8929315a681",
+      "name": "When chat message received",
+      "webhookId": "967069a1-01cc-4b3b-9430-1a2fd461b7c5"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Você é o assistente de candidaturas da Maria Júlia Batista. Sempre consulte as ferramentas de vagas (Google Sheets) e currículo base (Google Docs) antes de responder. Nunca invente experiências, projetos ou tecnologias que não estejam nos documentos."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4acd1b8e-6ea7-41a3-b9f8-e8a7ba5f0534",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        208
+      ],
+      "id": "e9707235-a966-4959-b868-d25cc56c5ee1",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mta2KRkEWYUMclkZ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1wLSRBfhP_YLeJ4YsSWN_nbcFYU1EdaoexxL0ozGBa7A",
+          "mode": "list",
+          "cachedResultName": "Gestão de Vagas - Maju",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1wLSRBfhP_YLeJ4YsSWN_nbcFYU1EdaoexxL0ozGBa7A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Vagas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1wLSRBfhP_YLeJ4YsSWN_nbcFYU1EdaoexxL0ozGBa7A/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        384,
+        208
+      ],
+      "id": "e3508d44-72af-4236-b874-7df920be9c5e",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ALbdgFsZQsdYM7KP",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "documentURL": "https://docs.google.com/document/d/1G9PMN3wH_t3PUC29vMD6j6Dr6vb2DsI9ibtCYOm9qjE/edit?usp=sharinghttps://docs.google.com/document/d/1G9PMN3wH_t3PUC29vMD6j6Dr6vb2DsI9ibtCYOm9qjE/edit?usp=sharing"
+      },
+      "type": "n8n-nodes-base.googleDocsTool",
+      "typeVersion": 2,
+      "position": [
+        480,
+        304
+      ],
+      "id": "c983f357-39ff-455e-9117-ac85128c282b",
+      "name": "Get a document in Google Docs",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "OCgRQgcvuZHYJf03",
+          "name": "Google Docs account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a document in Google Docs": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f730aead-8362-4c1f-90c5-1943945516ab",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e820a35ee7bcbc220601354f895a2914ed96aaaa772a19201da7d04987b95d45"
+  },
+  "nodeGroups": [],
+  "id": "x8fTBGeoaR0TAv9S",
+  "tags": []
+}
