@@ -24,7 +24,7 @@ const STATUS_JA_INSCRITA = "Já inscrita (confirmado na Gupy)";
 
 /**
  * Ordem da fila por chance de dar certo: 0 nunca tentada; 1 já foi preenchida e só parou no envio desligado; 2 outras Pendências;
- * 3 parou em CAPTCHA ou login (quase sem chance sozinha). Dentro do grupo o LinkedIn vem por último (bloqueia automação). Estável.
+ * 3 parou em CAPTCHA ou login (quase sem chance sozinha). O LinkedIn (exige login e bloqueia automação) vem depois de TODOS os outros sites. Estável.
  * @template {{ motivo: string, url: string }} V @param {V[]} vagas @returns {V[]}
  */
 function ordenarPorChance(vagas) {
@@ -34,7 +34,7 @@ function ordenarPorChance(vagas) {
     if (/envio desligado/.test(k)) return 1;
     return /captcha|login/.test(k) ? 3 : 2;
   };
-  const peso = (/** @type {V} */ v) => grupo(v) + (/(^|\.)linkedin\.com/i.test(v.url.replace(/^https?:\/\//i, "")) ? 0.5 : 0);
+  const peso = (/** @type {V} */ v) => grupo(v) + (/(^|\.)linkedin\.com/i.test(v.url.replace(/^https?:\/\//i, "")) ? 10 : 0);
   return vagas.map((v, i) => ({ v, i })).sort((a, b) => peso(a.v) - peso(b.v) || a.i - b.i).map((x) => x.v);
 }
 

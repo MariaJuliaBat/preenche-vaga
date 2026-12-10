@@ -1,11 +1,11 @@
 // Detecta que a página caiu numa tela de login e espera a Candidata entrar na janela aberta (nunca pula nem fecha a vaga).
 // Só olha o ENDEREÇO da página (host e caminho): não lê campos, textos nem senha (A2).
 
-const PALAVRAS_DE_LOGIN = new Set(["login", "signin", "sign-in", "entrar"]);
+const PALAVRAS_DE_LOGIN = new Set(["login", "signin", "sign-in", "entrar", "authwall"]);
 const ARQUIVO_DE_LOGIN = /^(login|signin|sign-in|entrar)\.(html?|php|aspx?)$/i;
 
 /**
- * "login", "signin" ou "entrar" como primeiro rótulo do domínio (login.infojobs.com.br) ou como segmento inteiro do caminho
+ * "login", "signin", "entrar" ou "authwall" (muro de login do LinkedIn) como primeiro rótulo do domínio (login.infojobs.com.br) ou como segmento inteiro do caminho
  * (portal.gupy.io/candidates/login). "entrar-no-time" dentro de um caminho de vaga não conta.
  * @param {string} url
  */
