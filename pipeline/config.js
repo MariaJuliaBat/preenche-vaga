@@ -117,7 +117,7 @@ function extrairIdGoogle(url) {
 
 /**
  * @param {Record<string, string | undefined>} env variáveis já mescladas (process.env + .env)
- * @param {{ dryRun?: boolean, force?: boolean, limit?: number }} [opcoes] `limit`: máximo de vagas na etapa candidatura (padrão 3)
+ * @param {{ dryRun?: boolean, force?: boolean, limit?: number, porSite?: boolean }} [opcoes] `limit`: máximo de vagas na etapa candidatura (padrão 3); `porSite`: uma vaga de cada site
  */
 function montarConfig(env, opcoes = {}) {
   const dryRun = Boolean(opcoes.dryRun);
@@ -141,7 +141,7 @@ function montarConfig(env, opcoes = {}) {
     dadosComplementares: path.resolve(RAIZ, env.DADOS_COMPLEMENTARES_FILE || "secrets/dados-complementares.json"),
     planilha: PLANILHA,
     // Auto-Apply: janela visível por padrão (a aba com Pendência fica aberta para você terminar). APPLY_HEADLESS=true esconde a janela.
-    apply: { headless: env.APPLY_HEADLESS === "true", limite: opcoes.limit ?? LIMITE_PADRAO_CANDIDATURAS, cpf: env.APPLY_CPF || "",
+    apply: { headless: env.APPLY_HEADLESS === "true", limite: opcoes.limit ?? LIMITE_PADRAO_CANDIDATURAS, porSite: Boolean(opcoes.porSite), cpf: env.APPLY_CPF || "",
       // Pretensão salarial da Gupy: média pesquisada (Gemini com busca na web). Desliga com APPLY_PESQUISAR_SALARIO=false; sem GEMINI_API_KEY só o cache responde.
       salario: { pesquisar: env.APPLY_PESQUISAR_SALARIO !== "false", gemini: { apiKey: env.GEMINI_API_KEY || "", modelo: env.GEMINI_MODEL || undefined, modeloReserva: env.GEMINI_FALLBACK_MODEL || undefined } } }, // APPLY_CPF: CPF para a tela "Vamos continuar" da Gupy (vence os Dados Complementares)
     radar: {

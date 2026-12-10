@@ -527,6 +527,24 @@ test("ordem da fila: nunca tentada > já preenchida (envio desligado) > outras p
   assert.deepStrictEqual(ordenarPorChance(fila).map((x) => x.id), ["nova", "preenchida-infojobs", "outra", "nova-linkedin", "preenchida-linkedin", "captcha"]);
 });
 
+test("--por-site: abre uma vaga de cada site; já inscrita não segura o site e a próxima do mesmo site entra", async () => {
+  const linhas = [
+    LINHA(1, "Dev Gupy A", "https://x.gupy.io/jobs/1"), LINHA(2, "Dev Gupy B", "https://x.gupy.io/jobs/2"),
+    LINHA(3, "Dev Info A", "https://www.infojobs.com.br/vaga-a__1.aspx"), LINHA(4, "Dev Info B", "https://www.infojobs.com.br/vaga-b__2.aspx"),
+    LINHA(5, "Dev Sol A", "https://vagas.solides.com.br/vaga/5"), LINHA(6, "Dev Sol B", "https://vagas.solides.com.br/vaga/6")
+  ];
+  const cenario = montar({ dryRun: true, linhas });
+  cenario.config.apply.porSite = true;
+  const visitadas = [];
+  await rodar(cenario, async (pagina) => {
+    visitadas.push(pagina.visitadas[0]);
+    return pagina.visitadas[0].endsWith("/jobs/1")
+      ? { resultado: "ja_inscrita", motivos: [], preenchidos: 0, recibo: null, protocolo: null }
+      : { resultado: "simulada", motivos: [], preenchidos: 1, recibo: null, protocolo: null };
+  });
+  assert.deepStrictEqual(visitadas, ["https://x.gupy.io/jobs/1", "https://x.gupy.io/jobs/2", "https://www.infojobs.com.br/vaga-a__1.aspx", "https://vagas.solides.com.br/vaga/5"]);
+});
+
 test("mesma vaga com outro link (Gupy e LinkedIn): se uma já foi candidatada, a outra não volta para a fila", async () => {
   const cenario = montar({ linhas: [LINHA(1, "Estágio em Infraestrutura de TI", "https://x.gupy.io/job/1", "Candidatura enviada"), LINHA(2, "Estágio em Infraestrutura de TI", "https://br.linkedin.com/jobs/view/abc"), LINHA(3, "Dev Outra", "https://x.gupy.io/job/3")] });
   assert.deepStrictEqual((await lerVagasParaCandidatar(cenario.cliente, "ID")).map((v) => v.titulo), ["Dev Outra"]);

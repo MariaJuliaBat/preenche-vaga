@@ -108,3 +108,10 @@ test("--limit só vale com --only-apply, precisa ser inteiro > 0 e chega à conf
   await executar(["--only-apply"], { env, saida: () => {}, etapas });
   assert.deepStrictEqual(configs, [1, 3]);
 });
+
+test("--por-site: só com --only-apply e nunca junto com --limit", () => {
+  assert.strictEqual(lerArgumentos(["--only-apply", "--por-site"]).porSite, true);
+  assert.strictEqual(lerArgumentos(["--only-apply"]).porSite, false);
+  assert.throws(() => lerArgumentos(["--por-site"]), /só vale junto com --only-apply/);
+  assert.throws(() => lerArgumentos(["--only-apply", "--por-site", "--limit", "2"]), /não os dois/);
+});
