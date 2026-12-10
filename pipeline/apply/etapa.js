@@ -38,6 +38,17 @@ function ordenarPorChance(vagas) {
   return vagas.map((v, i) => ({ v, i })).sort((a, b) => peso(a.v) - peso(b.v) || a.i - b.i).map((x) => x.v);
 }
 
+/** Site da vaga, para o --por-site. @param {string} url */
+function siteDaVaga(url) {
+  let host = "";
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return "outro"; }
+  if (/(^|\.)gupy\.io$/.test(host)) return "gupy";
+  if (/(^|\.)infojobs\.com\.br$/.test(host)) return "infojobs";
+  if (/(^|\.)linkedin\.com$/.test(host)) return "linkedin";
+  if (/(^|\.)solides\.com\.br$/.test(host)) return "solides";
+  return "outro";
+}
+
 /** Caminho relativo à pasta de saída, com "/": nada do diretório do usuário vai para a planilha (A26). */
 const relativoASaida = (/** @type {any} */ config, /** @type {string} */ arquivo) =>
   path.join(path.basename(config.pastas.saida), path.relative(config.pastas.saida, arquivo)).split(path.sep).join("/");
@@ -133,6 +144,7 @@ function criarEtapaCandidatura(deps = {}) {
 
     // Uma vaga por vez e só --limit por execução (padrão 3). Quem nunca foi tentada passa na frente de quem já parou em Pendência.
     const limite = config.apply?.limite ?? 3;
+    const porSite = Boolean(config.apply?.porSite);
     const ordenadas = ordenarPorChance(paraAbrir);
     // A cota (--limit) só é gasta por vaga realmente trabalhada: a que a Gupy mostra como "já inscrita" não conta e a fila segue para a próxima.
     const vagas = ordenadas;
@@ -156,8 +168,10 @@ function criarEtapaCandidatura(deps = {}) {
 
     try {
       let trabalhadas = 0; // vagas que gastaram a cota do --limit (já inscrita não gasta)
+      const sitesTrabalhados = new Set(); // --por-site: um por site; quem já foi trabalhada segura o site, já inscrita/encerrada não
       for (const [i, vaga] of vagas.entries()) {
-        if (trabalhadas >= limite) {
+        if (porSite && sitesTrabalhados.has(siteDaVaga(vaga.url))) continue;
+        if (!porSite && trabalhadas >= limite) {
           avisar(`${vagas.length - i} vaga(s) ficam para a próxima execução (--limit ${limite}).`);
           break;
         }
@@ -208,7 +222,7 @@ function criarEtapaCandidatura(deps = {}) {
         const cvRelativo = cv ? relativoASaida(config, cv) : null;
         const motivos = resumoDosMotivos(r.motivos);
         const encerrada = r.resultado === "pendencia" && /^vaga encerrada/.test(r.motivos[0]?.motivo || "");
-        if (r.resultado !== "ja_inscrita" && !encerrada) trabalhadas += 1; // já inscrita e vaga encerrada não gastam a cota do --limit
+        if (r.resultado !== "ja_inscrita" && !encerrada) { trabalhadas += 1; sitesTrabalhados.add(siteDaVaga(vaga.url)); } // já inscrita e vaga encerrada não gastam a cota do --limit
         resultado.candidaturas.push({ titulo: vaga.titulo, resultado: r.resultado, motivos: r.motivos.map((m) => m.motivo), portal: portal || "formulário web" });
 
         if (r.resultado === "enviada") {
@@ -277,4 +291,4 @@ function criarEtapaCandidatura(deps = {}) {
   };
 }
 
-module.exports = { criarEtapaCandidatura, relativoASaida, recusadaPeloFiltro, ordenarPorChance };
+module.exports = { criarEtapaCandidatura, relativoASaida, recusadaPeloFiltro, ordenarPorChance, siteDaVaga };

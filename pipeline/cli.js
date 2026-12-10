@@ -28,6 +28,7 @@ const AJUDA = `Uso: npm run pipeline -- [opções]
   --force        com --only-cv: regera os currículos de todas as vagas "Se candidatar", sobrescrevendo PDFs e a planilha
   --only-apply   roda só o preenchimento/envio
   --limit <n>    com --only-apply: quantas vagas abrir nesta execução, uma por vez (padrão 3)
+  --por-site     com --only-apply: uma vaga de cada site (Gupy, InfoJobs, LinkedIn, Sólides, outros), em vez de --limit
   --dry-run      simula tudo: não envia candidatura e não escreve na planilha
   --login [site] abre o navegador visível (sem nome: uma aba para Gupy, InfoJobs, LinkedIn e Sólides; ou só gupy, indeed, infojobs)
                  para você entrar à mão. Espera você apertar ENTER aqui (ou fechar o navegador) e salva o login em .brave-profile/.
@@ -47,7 +48,7 @@ const IMPLEMENTADAS = { radar: criarEtapaRadar(), curriculo: criarEtapaCurriculo
 
 /**
  * @param {string[]} argv
- * @returns {{ etapas: string[], dryRun: boolean, force: boolean, limite: number | null, ajuda: boolean, login: { portal: string | null } | null, corrigirGithub: boolean }}
+ * @returns {{ etapas: string[], dryRun: boolean, force: boolean, limite: number | null, porSite: boolean, ajuda: boolean, login: { portal: string | null } | null, corrigirGithub: boolean }}
  */
 function lerArgumentos(argv) {
   const { values, positionals } = parseArgs({
@@ -59,6 +60,7 @@ function lerArgumentos(argv) {
       "dry-run": { type: "boolean" },
       force: { type: "boolean" },
       limit: { type: "string" },
+      "por-site": { type: "boolean" },
       login: { type: "boolean" },
       "fix-github-sheet": { type: "boolean" },
       help: { type: "boolean", short: "h" }
@@ -89,8 +91,12 @@ function lerArgumentos(argv) {
     limite = Number.parseInt(values.limit.trim(), 10);
   }
 
+  if (values["por-site"] && !values["only-apply"]) throw new Error("--por-site só vale junto com --only-apply.");
+  if (values["por-site"] && values.limit !== undefined) throw new Error("Use --por-site ou --limit, não os dois.");
+
   return {
     force: Boolean(values.force),
+    porSite: Boolean(values["por-site"]),
     limite,
     etapas: escolhidas.length === 1 ? escolhidas : [...ETAPAS],
     dryRun: Boolean(values["dry-run"]),
@@ -121,7 +127,7 @@ async function executar(argv, io = {}) {
       await (io.login || loginAssistido)({ config: montarConfig(env), portal: args.login.portal, saida });
       return 0;
     }
-    const config = montarConfig(env, { dryRun: args.dryRun, force: args.force, ...(args.limite ? { limit: args.limite } : {}) });
+    const config = montarConfig(env, { dryRun: args.dryRun, force: args.force, ...(args.limite ? { limit: args.limite } : {}), ...(args.porSite ? { porSite: true } : {}) });
     if (args.corrigirGithub) {
       // Só precisa da planilha e da conta de serviço (as mesmas exigências do Radar).
       const faltando = validar(config, env, ["radar"]);
