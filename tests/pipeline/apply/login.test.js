@@ -5,7 +5,7 @@ const { ehTelaDeLogin, aguardarLogin } = require("../../../pipeline/apply/login"
 
 test("ehTelaDeLogin: login, signin, sign-in e entrar no domínio ou como segmento do caminho; vaga comum não", () => {
   for (const url of [
-    "https://portal.gupy.io/candidates/login", "https://login.infojobs.com.br/Candidate", "https://www.linkedin.com/uas/login?x=1",
+    "https://portal.gupy.io/candidates/login", "https://login.infojobs.com.br/Candidate", "https://www.linkedin.com/uas/login?x=1", "https://www.linkedin.com/authwall?trk=x",
     "https://empresa.exemplo/signin", "https://empresa.exemplo/auth/sign-in/", "https://empresa.exemplo/entrar", "https://empresa.exemplo/Login.aspx"
   ]) assert.strictEqual(ehTelaDeLogin(url), true, url);
   for (const url of [

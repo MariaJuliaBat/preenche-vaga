@@ -514,7 +514,7 @@ test("vaga encerrada (qualquer site): descartada na planilha e no log, aba fecha
   assert.deepStrictEqual((await lerVagasParaCandidatar(marcada.cliente, "ID")).map((v) => v.titulo), ["Dev Aberta"]); // marcada, nunca volta à fila
 });
 
-test("ordem da fila: nunca tentada > já preenchida (envio desligado) > outras pendências > CAPTCHA/login; LinkedIn por último em cada grupo", () => {
+test("ordem da fila: nunca tentada > já preenchida (envio desligado) > outras pendências > CAPTCHA/login; LinkedIn depois de todos os outros sites", () => {
   const v = (id, motivo, host = "www.infojobs.com.br") => ({ id, motivo, url: `https://${host}/vaga/${id}` });
   const fila = [
     v("captcha", "Pendência: captcha ou verificação em duas etapas", "br.linkedin.com"),
@@ -524,7 +524,7 @@ test("ordem da fila: nunca tentada > já preenchida (envio desligado) > outras p
     v("nova-linkedin", "", "br.linkedin.com"),
     v("nova", "")
   ];
-  assert.deepStrictEqual(ordenarPorChance(fila).map((x) => x.id), ["nova", "nova-linkedin", "preenchida-infojobs", "preenchida-linkedin", "outra", "captcha"]);
+  assert.deepStrictEqual(ordenarPorChance(fila).map((x) => x.id), ["nova", "preenchida-infojobs", "outra", "nova-linkedin", "preenchida-linkedin", "captcha"]);
 });
 
 test("mesma vaga com outro link (Gupy e LinkedIn): se uma já foi candidatada, a outra não volta para a fila", async () => {
