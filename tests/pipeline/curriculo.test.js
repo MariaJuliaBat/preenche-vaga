@@ -84,7 +84,7 @@ test("habilidades: em vaga de desenvolvimento, o que não é tecnologia de softw
 
 test("headline: cargo no foco da vaga + principais tecnologias do Perfil; sem vaga de desenvolvimento, sem cargo inventado", () => {
   const dev = montarConteudo({ perfil: PERFIL, vaga: { titulo: "[Remoto] Desenvolvedor(a) Back-End Júnior", descricao: "Node.js" } }).cv;
-  assert.strictEqual(dev.headline, "Desenvolvedora Back-End Júnior | Node.js • JavaScript • Python • Express");
+  assert.strictEqual(dev.headline, "Desenvolvedora Back-End Júnior | Node.js | JavaScript | Python | Express");
   const outra = montarConteudo({ perfil: PERFIL, vaga: { titulo: "Assistente administrativa", descricao: "" } }).cv;
   assert.ok(!/Desenvolvedora/.test(outra.headline));
   const foco = focoDaVaga({ titulo: "Estágio Front-end" });
@@ -387,10 +387,12 @@ test("--only-cv busca na planilha, gera o PDF, marca 'CV gerado' na coluna K e n
 
   const r1 = resultadoVazio();
   await etapa({ config, resultado: r1 });
-  assert.strictEqual(r1.curriculos.length, 2);
+  // A e D estão sem CV; B está marcada "CV gerado", mas o PDF não existe em output/cvs/: também é gerada de novo.
+  assert.strictEqual(r1.curriculos.length, 3);
   assert.match(r1.fonteDasVagas, /planilha/);
-  assert.strictEqual(r1.marcadasNaPlanilha, 2);
-  assert.deepStrictEqual(cliente.escritas.map((e) => e.faixa), ["'Vagas'!K5:K5", "'Vagas'!K8:K8"]);
+  assert.strictEqual(r1.marcadasNaPlanilha, 3);
+  assert.deepStrictEqual(cliente.escritas.map((e) => e.faixa), ["'Vagas'!K5:K5", "'Vagas'!K6:K6", "'Vagas'!K8:K8"]);
+  assert.ok(r1.avisosPerfil.some((a) => /1 vaga\(s\) marcada\(s\) "CV gerado" sem o PDF/.test(a)));
   assert.ok(cliente.escritas.every((e) => e.valores[0][0] === TEXTO_CV_GERADO));
   assert.ok(r1.curriculos.every((c) => fs.existsSync(c.arquivo)));
   // a vaga D não tem descrição conhecida: usa só o título, com aviso
@@ -398,6 +400,7 @@ test("--only-cv busca na planilha, gera o PDF, marca 'CV gerado' na coluna K e n
   // a Vaga A tem descrição: palavras-chave do Perfil aparecem
   assert.deepStrictEqual(r1.curriculos[0].palavrasChave.casadas, ["React", "Node.js"]);
 
+  // Agora os três PDFs existem: nada a gerar sem --force.
   const r2 = resultadoVazio();
   await etapa({ config, resultado: r2 });
   assert.strictEqual(r2.curriculos.length, 0);
@@ -408,7 +411,7 @@ test("--only-cv --dry-run gera os PDFs da planilha mas não escreve nela", async
   const cliente = planilhaFalsa(PLANILHA_BASE());
   const r = resultadoVazio();
   await criarEtapaCurriculo({ lerTexto: async () => TEXTO_A, clienteSheets: cliente, obterDescricao })({ config: configTemp(true), resultado: r });
-  assert.strictEqual(r.curriculos.length, 2);
+  assert.strictEqual(r.curriculos.length, 3);
   assert.strictEqual(cliente.escritas.length, 0);
   assert.strictEqual(r.marcadasNaPlanilha, 0);
 });
@@ -534,7 +537,7 @@ test("seções: cada título abre uma <section> isolada e o espaço acima do tí
     assert.match(css, /\.secao \{ display: block; clear: both; \}/);
     assert.ok(Number(/h2 \{ break-after: avoid; margin: (\d+)px/.exec(css)[1]) >= 7, `nível ${nivel}`);
   }
-  assert.match(html, /<p class="headline">[^<]* \| [^<]*( • [^<]*)+<\/p>/);
+  assert.match(html, /<p class="headline">[^<]* \| [^<]*( \| [^<]*)+<\/p>/);
 });
 
 test("vaga sem descrição: o título muda headline, frase de foco do Resumo e Habilidades (nada de PDFs idênticos)", () => {
@@ -570,4 +573,105 @@ test("itens de EXPERIÊNCIA, PROJETOS e FORMAÇÃO: bloco vertical simples; cada
   assert.match(links[1], /^Notícia: /);
   assert.ok(!/<span class="links"|class="links"/.test(html));
   assert.ok(!/inline-block|display\s*:\s*(flex|grid|table|inline)|float\s*:/.test(html));
+});
+
+// ---- Voluntariado, layout ATS e --force ----
+
+const TEXTO_COM_VOLUNTARIADO = `${TEXTO_A}
+VOLUNTARIADO
+Monitora de Informática - ONG Exemplo - 2023 - 2024
+- Ensinei informática básica para jovens.
+Mutirão Digital - 2022
+`;
+
+test("Voluntariado: o parser lê a seção (e variações de título) e o PDF a renderiza entre Projetos e Formação", () => {
+  const { extrairPerfil } = require("../../pipeline/perfil");
+  for (const titulo of ["VOLUNTARIADO", "ATIVIDADES VOLUNTÁRIAS", "EXPERIÊNCIA VOLUNTÁRIA"]) {
+    const texto = TEXTO_COM_VOLUNTARIADO.replace("VOLUNTARIADO", titulo);
+    const { perfil } = extrairPerfil(texto);
+    assert.deepStrictEqual(perfil.voluntariado.map((v) => v.titulo), ["Monitora de Informática", "Mutirão Digital"], titulo);
+    assert.strictEqual(perfil.experiencias.length, 2, "o voluntariado não vaza para Experiência nem Projetos");
+  }
+  const { perfil } = extrairPerfil(TEXTO_COM_VOLUNTARIADO);
+  const html = htmlDoCv(montarConteudo({ perfil, vaga: VAGA }).cv);
+  const titulos = [...html.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]);
+  assert.deepStrictEqual(titulos, ["Resumo", "Experiência", "Projetos", "Voluntariado", "Formação", "Habilidades", "Idiomas"]);
+  assert.match(html, /Monitora de Informática/);
+  assert.match(html, /<li>• Ensinei informática básica para jovens\.<\/li>/);
+  assert.strictEqual(extrairPerfil(TEXTO_A).perfil.voluntariado.length, 0); // Doc sem a seção: lista vazia, sem aviso
+});
+
+test("ATS: cada item cai dentro da própria seção, na ordem; item sem tópicos não migra para a seção seguinte", () => {
+  const perfil = clonar(PERFIL);
+  perfil.experiencias = [
+    { tipo: "experiencia", titulo: "Estagiária de Desenvolvimento", organizacao: "Acme Exemplo", periodo: "2024", descricao: ["Criei telas em React."], tecnologias: ["React"], links: [] },
+    { tipo: "experiencia", titulo: "Projeto Rede Exemplo", organizacao: null, periodo: "2023", descricao: [], tecnologias: [], links: [] },
+    { tipo: "experiencia", titulo: "Lab Exemplo", organizacao: null, periodo: "2022", descricao: [], tecnologias: [], links: [] },
+    { tipo: "projeto", titulo: "Gerenciador de Tarefas", organizacao: null, periodo: "2025", descricao: ["API REST em Node.js."], tecnologias: ["Node.js"], links: [] }
+  ];
+  perfil.formacao.push({ instituicao: "Centro de Ensino Exemplo", curso: "Ensino Médio", grau: null, sigla: null, status: null, previsaoConclusao: null });
+  const html = htmlDoCv(montarConteudo({ perfil, vaga: { titulo: "Desenvolvedora Júnior", descricao: "React" } }).cv);
+  const secoes = [...html.matchAll(/<section class="secao">([\s\S]*?)<\/section>/g)].map((m) => ({ nome: /<h2>(.*?)<\/h2>/.exec(m[1])[1], corpo: m[1] }));
+  const de = (nome) => secoes.find((s) => s.nome === nome).corpo;
+  assert.ok(de("Experiência").includes("Projeto Rede Exemplo") && de("Experiência").includes("Lab Exemplo"));
+  assert.ok(!de("Projetos").includes("Rede Exemplo") && !de("Projetos").includes("Lab Exemplo"));
+  assert.ok(de("Formação").includes("Centro de Ensino Exemplo"));
+  assert.ok(!de("Habilidades").includes("Centro de Ensino Exemplo"));
+  assert.strictEqual((html.match(/<div class="item/g) || []).length, (html.match(/<div class="linha">/g) || []).length);
+  const css = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
+  assert.match(css, /\.item \{[^}]*break-inside: avoid/);
+  assert.ok(!/\.secao \{[^}]*break-inside/.test(css), "a seção inteira nunca recebe break-inside: avoid");
+});
+
+test("ATS: cifrão de LaTeX sai do texto, o • é padrão em todo tópico e a headline separa tecnologias com ' | '", () => {
+  const perfil = clonar(PERFIL);
+  perfil.experiencias[0].titulo = "Estagiária em jogos $2D/3D$";
+  perfil.experiencias[0].descricao = ["Criei cenas $2D/3D$ em Unity.", "• Tópico que já veio com marcador."];
+  const { cv } = montarConteudo({ perfil, vaga: VAGA });
+  const html = htmlDoCv(cv);
+  assert.ok(!html.includes("$2D/3D$") && html.includes("2D/3D"));
+  assert.match(html, /<li>• Criei cenas 2D\/3D em Unity\.<\/li>/);
+  assert.match(html, /<li>• Tópico que já veio com marcador\.<\/li>/);
+  assert.ok(!html.includes("• •"));
+  assert.match(cv.headline, /^[^|]+ \| [^|•]+ \| [^|•]+ \| [^|•]+/); // cargo | tecnologia | tecnologia | tecnologia...
+  assert.ok(cv.headline.includes("React") && cv.headline.includes("Node.js"));
+  assert.ok(!cv.headline.includes("•"));
+  // dinheiro não é LaTeX
+  assert.ok(htmlDoCv({ ...cv, resumo: "Bolsa de R$ 500 e R$ 700." }).includes("R$ 500 e R$ 700"));
+});
+
+test("--force regera todas as vagas 'Se candidatar' (inclusive as já marcadas e com PDF) e atualiza a planilha; Pendência fica de fora", async () => {
+  const config = configTemp(false);
+  const linhas = PLANILHA_BASE();
+  linhas.push(linha(6, "Vaga P", "https://vagas.exemplo/p", "Empresa P", "Se candidatar", "Pendência - aceite de termos"));
+  const cliente = planilhaFalsa(linhas);
+  const etapa = criarEtapaCurriculo({ lerTexto: async () => TEXTO_A, clienteSheets: cliente, obterDescricao });
+  await etapa({ config, resultado: resultadoVazio() }); // gera A, B e D
+
+  const r2 = resultadoVazio();
+  await etapa({ config, resultado: r2 });
+  assert.strictEqual(r2.curriculos.length, 0); // sem --force, nada a fazer
+
+  const forcada = { ...config, forcarCv: true };
+  const antes = cliente.escritas.length;
+  const r3 = resultadoVazio();
+  await etapa({ config: forcada, resultado: r3 });
+  assert.deepStrictEqual(r3.curriculos.map((c) => c.titulo), ["Vaga A", "Vaga B", "Vaga D"]);
+  assert.match(r3.fonteDasVagas, /--force/);
+  assert.strictEqual(cliente.escritas.length - antes, 3);
+  assert.ok(r3.curriculos.every((c) => fs.existsSync(c.arquivo)));
+  assert.ok(linhas[5][10].startsWith("Pendência")); // a Pendência não é sobrescrita
+});
+
+test("PDF apagado de output/cvs/ é gerado de novo sem desmarcar a planilha", async () => {
+  const config = configTemp(false);
+  const cliente = planilhaFalsa(PLANILHA_BASE());
+  const etapa = criarEtapaCurriculo({ lerTexto: async () => TEXTO_A, clienteSheets: cliente, obterDescricao });
+  const r1 = resultadoVazio();
+  await etapa({ config, resultado: r1 });
+  fs.unlinkSync(r1.curriculos[0].arquivo); // a pessoa apagou o PDF da Vaga A; a planilha continua "CV gerado"
+  const r2 = resultadoVazio();
+  await etapa({ config, resultado: r2 });
+  assert.deepStrictEqual(r2.curriculos.map((c) => c.titulo), ["Vaga A"]);
+  assert.ok(fs.existsSync(r2.curriculos[0].arquivo));
 });

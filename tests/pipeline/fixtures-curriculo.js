@@ -68,6 +68,7 @@ const PERFIL = {
       descricao: ["API REST em Node.js e Express com MySQL."], tecnologias: ["Node.js", "Express", "MySQL"], links: []
     }
   ],
+  voluntariado: [],
   habilidades: { tecnicas: ["JavaScript", "React", "Node.js", "Express", "Python", "MySQL"], ferramentas: [], idiomas: ["Inglês intermediário"] }
 };
 

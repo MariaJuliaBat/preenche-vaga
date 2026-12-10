@@ -5,8 +5,13 @@ const path = require("node:path");
 const { abrirNavegador } = require("../navegador");
 const { dataJaPassou } = require("../perfil/datas");
 
+/** Cifrão de LaTeX que sobrou no texto do Doc: "$2D/3D$" vira "2D/3D". Só pares sem espaço dentro, para não mexer em "R$ 5 mil". @param {unknown} texto */
+const semLatex = (texto) => String(texto ?? "").replace(/\$([^\s$]+)\$/g, (_, dentro) => dentro);
+/** Tópico sem marcador próprio: o "•" é acrescentado uma vez só na hora de montar o <li>. @param {unknown} texto */
+const semMarcador = (texto) => String(texto ?? "").replace(/^\s*[•·▪●○◦*-]\s+/, "");
+
 /** @param {unknown} texto */
-const esc = (texto) => String(texto ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (texto) => semLatex(texto).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** @param {(string | null | undefined)[]} partes */
 const juntar = (partes, separador = " | ") => partes.filter(Boolean).join(separador);
@@ -122,7 +127,7 @@ function htmlDoCv(cv, nivel = 0) {
     // Em projetos, "organização" é a stack; fica em cinza depois do nome, separada por travessão.
     const org = item.organizacao ? ` <span class="org">— ${esc(item.organizacao)}</span>` : "";
     const data = item.periodo ? ` | <span class="data">${esc(item.periodo).replace(/ /g, "&nbsp;")}</span>` : "";
-    const lista = topicos.length ? `<ul>${topicos.map((/** @type {string} */ t) => `<li>• ${esc(t)}</li>`).join("")}</ul>` : "";
+    const lista = topicos.length ? `<ul>${topicos.map((/** @type {string} */ t) => `<li>• ${esc(semMarcador(t))}</li>`).join("")}</ul>` : "";
     const links = (item.links || []).length
       ? item.links.map((/** @type {any} */ l) => `<p class="link">${esc(l.rotulo)}: ${linkHtml(l.url, 60)}</p>`).join("")
       : "";
@@ -130,6 +135,7 @@ function htmlDoCv(cv, nivel = 0) {
   };
   if (cv.experiencias.length) h.push(`<h2>Experiência</h2>`, ...cv.experiencias.map((/** @type {any} */ b) => itemHtml(b)));
   if (cv.projetos.length) h.push(`<h2>Projetos</h2>`, ...cv.projetos.map((/** @type {any} */ b) => itemHtml(b)));
+  if (cv.voluntariado?.length) h.push(`<h2>Voluntariado</h2>`, ...cv.voluntariado.map((/** @type {any} */ b) => itemHtml(b)));
 
   if (cv.formacao.length) {
     h.push(`<h2>Formação</h2>`);

@@ -53,4 +53,18 @@ function lerVagaSalva(config, url) {
   return lerJson(caminhoDasVagas(config), {})[normalizarUrl(url)] || null;
 }
 
-module.exports = { salvarLote, lerLote, lerVagaSalva, caminhoDoLote };
+/**
+ * A vaga mudou de URL: o texto salvo dela (usado para gerar o currículo) passa a valer para a URL nova.
+ * @param {{ pastas: { saida: string } }} config @param {string} de @param {string} para
+ */
+function moverVagaSalva(config, de, para) {
+  const cache = lerJson(caminhoDasVagas(config), {});
+  const salva = cache[normalizarUrl(de)];
+  if (!salva || !para) return false;
+  cache[normalizarUrl(para)] = { ...salva, url: para };
+  delete cache[normalizarUrl(de)];
+  fs.writeFileSync(caminhoDasVagas(config), JSON.stringify(cache, null, 2), "utf8");
+  return true;
+}
+
+module.exports = { salvarLote, lerLote, lerVagaSalva, moverVagaSalva, caminhoDoLote };

@@ -222,3 +222,27 @@ test("a página estática vem com CSP restritiva", async () => {
   assert.match(r.headers.get("content-security-policy"), /default-src 'self'/);
   await s.fechar();
 });
+
+test("Regerar CVs (Forçar): só a etapa curriculo aceita 'forcar' e a CLI recebe --force", async () => {
+  const falso = spawnFalso();
+  const s = await subir(ambiente(), criarExecutor({ spawnImpl: falso.impl }));
+  assert.strictEqual((await postar(s.base, { etapa: "radar", forcar: true })).status, 400);
+  assert.strictEqual(falso.chamadas.length, 0);
+  assert.strictEqual((await postar(s.base, { etapa: "curriculo", forcar: true })).status, 202);
+  assert.ok(falso.chamadas[0].args.includes("--force") && falso.chamadas[0].args.includes("--only-cv") && falso.chamadas[0].args.includes("--dry-run"));
+  await s.fechar();
+});
+
+test("Limite de vagas: só a etapa candidatura aceita 'limite' (1 a 50) e a CLI recebe --limit", async () => {
+  const falso = spawnFalso();
+  const s = await subir(ambiente(), criarExecutor({ spawnImpl: falso.impl }));
+  assert.strictEqual((await postar(s.base, { etapa: "radar", limite: 2 })).status, 400);
+  assert.strictEqual((await postar(s.base, { etapa: "candidatura", limite: 0 })).status, 400);
+  assert.strictEqual((await postar(s.base, { etapa: "candidatura", limite: "abc" })).status, 400);
+  assert.strictEqual(falso.chamadas.length, 0);
+  assert.strictEqual((await postar(s.base, { etapa: "candidatura", limite: 2 })).status, 202);
+  const args = falso.chamadas[0].args;
+  assert.ok(args.includes("--only-apply") && args.includes("--dry-run"));
+  assert.strictEqual(args[args.indexOf("--limit") + 1], "2");
+  await s.fechar();
+});

@@ -25,13 +25,14 @@ const { chaveEmpresaTitulo } = require("./texto");
  * @param {import("./tipos").Perfil} [opcoes.perfil]
  * @param {number} [opcoes.vigenciaDias]
  * @param {number} [opcoes.maxLote]
+ * @param {boolean} [opcoes.incluirPcd] aceita vagas exclusivas para PcD (INCLUIR_VAGAS_PCD=true)
  * @param {Date} [opcoes.hoje]
  * @param {(tipo: "descartes" | "pistas", entrada: Record<string, unknown>) => void} [opcoes.registrar]
  */
 async function executarRadar(opcoes) {
   const {
     conectores, urlsExistentes = new Set(), perfil = {}, vigenciaDias = 20, maxLote = 10,
-    hoje = new Date(), registrar = () => {}
+    hoje = new Date(), registrar = () => {}, incluirPcd = false
   } = opcoes;
 
   /** @type {{ conector: string, foco: string, erro: string }[]} */
@@ -85,7 +86,7 @@ async function executarRadar(opcoes) {
       if (chave) vistasNoLote.add(chave);
       if (chaveVaga) vistasNoLote.add(chaveVaga);
 
-      const c = classificar(vaga, { hoje, vigenciaDias, perfil });
+      const c = classificar(vaga, { hoje, vigenciaDias, perfil, incluirPcd });
       if (c.resultado === "descarte") {
         const entrada = { ...base, motivo: c.motivo, detalhe: c.detalhe };
         descartes.push(entrada);

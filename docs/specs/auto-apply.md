@@ -30,7 +30,7 @@ Fronteiras:
 
 | Termo | Definição | No código |
 |---|---|---|
-| **Sessão** | Perfil persistente do navegador (cookies e logins) da Candidata, em `output/sessao-navegador/`. | `userDataDir` |
+| **Sessão** | Perfil persistente do navegador (cookies e logins) da Candidata, em `.brave-profile/` (raiz do projeto). | `userDataDir` |
 | **Login Assistido** | Modo `--login`: abre o navegador visível para a Candidata entrar à mão num portal. O Pipeline nunca vê nem guarda a senha. | `apply/sessao.js` |
 | **Portal** | Site com login assistido e domínio permitido na candidatura: **Gupy**, **Indeed** e **InfoJobs** (o Trampos saiu da lista padrão). Qualquer outro link de vaga é tratado como **formulário web padrão**, sem Portal. LinkedIn fica fora da automação e ProgramaThor, para uma expansão futura. | `PORTAIS` |
 | **Aceite** | Checkbox de termos de uso, política de privacidade/LGPD ou declaração de veracidade. Só a Candidata marca. | `ehAceite` |
@@ -45,10 +45,10 @@ Fronteiras:
 
 | # | Padrão EARS | Requisito |
 |---|---|---|
-| **A1** | Orientado a evento | **Quando** a Candidata rodar `npm run pipeline -- --login <portal>` (ou clicar em "Fazer login" no Dashboard); sem `<portal>`, abre o navegador persistente em branco para login em qualquer site; com `gupy`, `indeed` ou `infojobs`, abre direto na página de login do Portal, o Pipeline **deve** abrir o navegador **visível** com `userDataDir` em `output/sessao-navegador/`, na página de login do Portal, e aguardar a Candidata fechar a janela. |
+| **A1** | Orientado a evento | **Quando** a Candidata rodar `npm run pipeline -- --login <portal>` (ou clicar em "Fazer login" no Dashboard); sem `<portal>`, abre o navegador persistente em branco para login em qualquer site; com `gupy`, `indeed` ou `infojobs`, abre direto na página de login do Portal, o Pipeline **deve** abrir o navegador **visível** com `userDataDir` em `.brave-profile/`, na página de login do Portal, e aguardar a Candidata apertar ENTER no terminal ou fechar a janela, sem tempo limite; sem `<portal>`, abre uma aba para Gupy, InfoJobs, LinkedIn e Sólides. Se o `--only-apply` cair numa tela de login (`login`, `signin`, `entrar`), ele **deve** pausar a vaga e avisar para a Candidata logar na janela aberta, em vez de pular. |
 | **A2** | Ubíquo | O Pipeline **não deve** pedir, ler, digitar, registrar ou guardar usuário e senha de Portal; o login é sempre feito pela Candidata na janela aberta. |
 | **A3** | Orientado a estado | **Enquanto** a Etapa `candidatura` rodar, o Pipeline **deve** usar o mesmo `userDataDir`, sem apagá-lo, para reaproveitar os logins. |
-| **A4** | Ubíquo | `output/sessao-navegador/` **deve** ficar fora do Git (já coberto por `output/`) e **nunca** ser lido pelo Dashboard, por logs ou pela Planilha. |
+| **A4** | Ubíquo | `.brave-profile/` **deve** ficar fora do Git (está no `.gitignore`) e **nunca** ser lido pelo Dashboard, por logs ou pela Planilha. |
 | **A5** | Comportamento indesejado | **Se** o Portal redirecionar para login, mostrar "sessão expirada" ou a página de login aparecer no lugar do formulário, **então** o Pipeline **deve** registrar Pendência "login expirado" com o nome do Portal e **não deve** tentar logar. |
 | **A6** | Comportamento indesejado | **Se** já houver outro navegador usando a mesma Sessão (arquivo de trava), **então** o Pipeline **deve** parar com a mensagem "feche a janela de login e tente de novo", sem corromper a Sessão. |
 
@@ -108,7 +108,7 @@ Funcionalidade: Auto-Apply
   # Cobre A1, A2, A3
   Cenário: Login Assistido reaproveita a Sessão
     Quando a Candidata rodar "--login gupy"
-    Então o navegador deve abrir visível em output/sessao-navegador/
+    Então o navegador deve abrir visível em .brave-profile/
     E o Pipeline não deve pedir nem guardar a senha
     Quando a Candidata fechar a janela e rodar "--only-apply"
     Então o Pipeline deve abrir a vaga já logado

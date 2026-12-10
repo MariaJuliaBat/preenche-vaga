@@ -9,6 +9,7 @@ const semPontoFinal = (texto) => String(texto ?? "").trim().replace(/[.;,:]+$/, 
 const MAX_EXPERIENCIAS = 6;
 const MAX_PROJETOS = 4;
 const MAX_TOPICOS = 4;
+const MAX_VOLUNTARIADO = 3;
 const MAX_HABILIDADES_NO_RESUMO = 4;
 const MAX_HABILIDADES_NA_HEADLINE = 4;
 
@@ -156,7 +157,7 @@ function montarHeadline(categorias, foco, alinhadas = []) {
       ? `Estágio em Desenvolvimento${foco.area ? ` ${foco.area.rotulo}` : " de Software"}`
       : `${foco.area ? `Desenvolvedora ${foco.area.rotulo}` : foco.cargo}${junior}`
     : foco.nivel === "junior" ? "Desenvolvedora de Software Júnior" : "Estagiária de TI"; // vaga sem foco de desenvolvimento: título padrão, nunca só as tecnologias
-  return [cargo, principais.join(" • ")].filter(Boolean).join(" | ") || null;
+  return [cargo, ...principais].filter(Boolean).join(" | ") || null; // tecnologias separadas por " | " (o ATS não lê "•" como separador)
 }
 
 /**
@@ -244,6 +245,15 @@ function montarConteudo({ perfil, vaga }) {
   const resumidas = ordenados.filter((/** @type {any} */ e) => e.resumida);
   const experiencias = [...tecnicas, ...resumidas];
   const projetos = ordenados.filter((/** @type {any} */ e) => e.item.tipo === "projeto");
+  // Voluntariado: só reordena os tópicos pela vaga; item sem tópicos vira uma linha só. Nada é inventado.
+  const voluntariado = (perfil.voluntariado || []).map((/** @type {any} */ item) => {
+    const topicos = item.descricao
+      .map((/** @type {string} */ t, /** @type {number} */ i) => ({ t, i, p: pontos(t) }))
+      .sort((/** @type {any} */ a, /** @type {any} */ b) => b.p - a.p || a.i - b.i)
+      .slice(0, MAX_TOPICOS)
+      .map((/** @type {any} */ x) => x.t);
+    return { item, pontos: pontos(textoDoItem(item)), tecnologia: false, resumida: topicos.length === 0, topicos };
+  });
   const melhor = ordenados.find((/** @type {any} */ e) => e.pontos > 0 && (e.tecnologia || !foco.desenvolvimento))?.item || null;
 
   /** @type {string[]} */
@@ -258,6 +268,7 @@ function montarConteudo({ perfil, vaga }) {
       resumo: montarResumo(perfil, alinhadas, melhor, foco, foco.area?.ti ? categorias.filter((c) => foco.area.categoriasHeadline.includes(c.rotulo)).flatMap((c) => c.itens) : []) || null,
       experiencias: experiencias.slice(0, MAX_EXPERIENCIAS),
       projetos: projetos.slice(0, MAX_PROJETOS),
+      voluntariado: voluntariado.slice(0, MAX_VOLUNTARIADO),
       formacao: perfil.formacao,
       habilidades,
       categorias,

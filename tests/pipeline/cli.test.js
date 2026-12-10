@@ -73,7 +73,7 @@ test("A1: --login chama o Login Assistido com a pasta da Sessão e o portal; nã
   const login = async (args) => { chamadas.push(args); };
   assert.strictEqual(await executar(["--login", "gupy"], { env: {}, saida: () => {}, login }), 0);
   assert.strictEqual(chamadas[0].portal, "gupy");
-  assert.match(chamadas[0].config.pastas.sessaoNavegador, /sessao-navegador$/);
+  assert.match(chamadas[0].config.pastas.sessaoNavegador, /\.brave-profile$/);
   assert.strictEqual(await executar(["--login"], { env: {}, saida: () => {}, login }), 0);
   assert.strictEqual(chamadas[1].portal, null);
 });
@@ -85,4 +85,26 @@ test("--login só vale sozinho; texto solto sem --login é recusado", async () =
   assert.strictEqual(await executar(["--login", "--dry-run"], io), 1);
   assert.strictEqual(await executar(["--login", "gupy", "trampos"], io), 1);
   assert.strictEqual(await executar(["gupy"], io), 1);
+});
+
+test("--force só vale com --only-cv e chega à config como forcarCv", () => {
+  assert.strictEqual(lerArgumentos(["--only-cv", "--force"]).force, true);
+  assert.strictEqual(lerArgumentos(["--only-cv"]).force, false);
+  assert.throws(() => lerArgumentos(["--force"]), /só vale junto com --only-cv/);
+  assert.throws(() => lerArgumentos(["--only-radar", "--force"]), /só vale junto com --only-cv/);
+});
+
+test("--limit só vale com --only-apply, precisa ser inteiro > 0 e chega à config (padrão 3)", async () => {
+  assert.strictEqual(lerArgumentos(["--only-apply", "--limit", "1"]).limite, 1);
+  assert.strictEqual(lerArgumentos(["--only-apply"]).limite, null);
+  assert.throws(() => lerArgumentos(["--limit", "2"]), /só vale junto com --only-apply/);
+  assert.throws(() => lerArgumentos(["--only-cv", "--limit", "2"]), /só vale junto com --only-apply/);
+  for (const ruim of ["0", "-1", "abc", "1.5"]) assert.throws(() => lerArgumentos(["--only-apply", "--limit", ruim]), /inteiro maior que zero|argument/i);
+  assert.throws(() => lerArgumentos(["--login", "--limit", "2"]), /sozinho/);
+  const configs = [];
+  const etapas = { candidatura: async ({ config }) => { configs.push(config.apply.limite); } };
+  const env = { GOOGLE_SHEET_URL: "https://docs.google.com/spreadsheets/d/X/edit", GOOGLE_DOC_CV_BASE_URL: "https://docs.google.com/document/d/Y/edit", GOOGLE_SERVICE_ACCOUNT_FILE: __filename };
+  await executar(["--only-apply", "--limit", "1"], { env, saida: () => {}, etapas });
+  await executar(["--only-apply"], { env, saida: () => {}, etapas });
+  assert.deepStrictEqual(configs, [1, 3]);
 });
