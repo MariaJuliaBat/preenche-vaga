@@ -1,17 +1,20 @@
 // Conector dos repositórios de vagas do GitHub (ex.: frontend-br/vagas), que usam Issues: cada issue é uma vaga,
 // com link individual e data de criação confirmados pela própria API pública.
 // O Conector só traduz a fonte para Vaga Bruta: não filtra, não pontua (RD1).
+const { extrairDestino, dominiosSemCandidatura } = require("../destino");
+
 const BASE = "https://api.github.com";
 const LIMITE_DE_TEXTO = 20000;
 
 /**
  * Um Conector por repositório: se um falhar, os outros seguem (RD3).
- * @param {{ repos: string[], token?: string, fetchImpl?: typeof fetch, agora?: () => Date }} opcoes
+ * @param {{ repos: string[], token?: string, fetchImpl?: typeof fetch, agora?: () => Date, registrar?: (tipo: "descartes", entrada: Record<string, unknown>) => void }} opcoes
  * @returns {import("../tipos").Conector[]}
  */
 function criarConectoresGithub(opcoes) {
   const fetchImpl = opcoes.fetchImpl || fetch;
   const agora = opcoes.agora || (() => new Date());
+  const registrar = opcoes.registrar || (() => {});
 
   /** @param {string} url */
   async function pegar(url) {
@@ -50,17 +53,31 @@ function criarConectoresGithub(opcoes) {
         }
         if (!Array.isArray(itens)) throw new Error("resposta inesperada do GitHub");
 
-        return itens
-          .filter((issue) => !issue.pull_request)
-          .map((issue) => ({
+        /** @type {import("../tipos").VagaBruta[]} */
+        const vagas = [];
+        for (const issue of itens) {
+          // Só issue aberta (state === "open"); pull request e issue fechada nunca viram vaga.
+          if (issue.pull_request || issue.state !== "open") continue;
+          // A issue é só o anúncio: o destino da candidatura está no corpo. Sem link nem e-mail, a vaga é descartada.
+          const destino = extrairDestino(String(issue.body || ""));
+          if (!destino) {
+            registrar("descartes", { titulo: String(issue.title || ""), url: String(issue.html_url || ""), fonte: nome, motivo: "sem link de candidatura", dominios: dominiosSemCandidatura(String(issue.body || "")) });
+            continue;
+          }
+          vagas.push({
             titulo: String(issue.title || ""),
-            url: String(issue.html_url || ""),
+            // Link de candidatura: a URL real, nunca a do GitHub. E-mail: a URL da issue fica só como identificador único da linha.
+            url: destino.canal === "link" ? destino.url : String(issue.html_url || ""),
+            canal: destino.canal,
+            ...(destino.canal === "email" ? { email: destino.email } : {}),
             descricao: String(issue.body || "").slice(0, LIMITE_DE_TEXTO),
             rotulos: (issue.labels || []).map((/** @type {any} */ l) => String(typeof l === "string" ? l : l.name || "")).filter(Boolean),
             publicadaEm: issue.created_at,
-            encerrada: issue.state === "closed",
+            encerrada: false,
             fonte: nome
-          }));
+          });
+        }
+        return vagas;
       }
     };
   });

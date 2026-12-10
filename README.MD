@@ -78,7 +78,7 @@ A planilha precisa ter uma aba chamada **Vagas**, com o cabeçalho na **linha 4*
 | `AUTO_SUBMIT` | `false` (padrão): preenche e não envia. `true`: envia quando não há nenhuma trava. Qualquer outro valor é erro. |
 | `DADOS_COMPLEMENTARES_FILE` | Padrão `secrets/dados-complementares.json` |
 | `APPLY_HEADLESS` | `true` esconde a janela do navegador na candidatura (padrão: janela visível) |
-| `OUTPUT_DIR`, `BROWSER_USER_DATA_DIR` | Pastas de saída e de sessão (opcionais) |
+| `OUTPUT_DIR` | Pasta de saída (opcional). A sessão do navegador é sempre `.brave-profile/` na raiz do projeto |
 | `PDF_BROWSER_PATH` | Caminho do Chrome/Edge, se não for encontrado sozinho (opcional) |
 | `RADAR_FONTES` | Fontes do Radar, na ordem: `gupy,solides,infojobs,linkedin,indeed,github` (padrão). Ex.: `RADAR_FONTES=gupy,solides,github` |
 | `RADAR_VIGENCIA_DIAS`, `MAX_VAGAS_LOTE`, `RADAR_REPOS_GITHUB`, `GITHUB_TOKEN`, `RADAR_STACK` | Ajustes do Radar (opcionais, veja o `.env.example`) |
@@ -91,7 +91,7 @@ Copy-Item dados-complementares.example.json secrets/dados-complementares.json
 
 Campos aceitos: `cpf`, `dataNascimento` (`AAAA-MM-DD`), `genero`, `autodeclaracao`, `disponibilidadeInicio`, `horarioDisponivel`, `modalidadePreferida`, `pretensaoSalarial`. O arquivo é validado, fica só na sua máquina e **nunca** vai para o Git, para logs ou para a planilha. **Nunca coloque dados reais no `dados-complementares.example.json`**, que é rastreado pelo Git.
 
-**f) Login nos portais (sessão persistente).** O pipeline não vê nem guarda sua senha: você entra à mão, uma vez, e o login fica salvo em `output/sessao-navegador/`.
+**f) Login nos portais (sessão persistente).** O pipeline não vê nem guarda sua senha: você entra à mão, uma vez, e o login fica salvo em `.brave-profile/` (rode `npm run pipeline -- --login`, entre nas abas e aperte ENTER no terminal ou feche o navegador).
 
 ```powershell
 node pipeline/cli.js --login gupy      # abre o login do Gupy

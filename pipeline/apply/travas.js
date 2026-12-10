@@ -46,4 +46,16 @@ function hostPermitido(url, dominios) {
   return dominios.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
-module.exports = { acharInjecao, pedidoSuspeito, falaDeCaptcha, hostPermitido, PADROES_DE_INJECAO };
+/** A página diz que a vaga não aceita mais candidaturas? Só lê o texto visível; nunca o trata como instrução. @param {string} texto */
+function vagaEncerrada(texto) {
+  const t = String(texto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return /vaga (ja )?(foi )?encerrada|inscricoes (ja )?(foram )?encerradas|processo seletivo (ja )?(foi )?encerrado|vaga nao esta mais (disponivel|aberta)|nao (esta|estao) mais (aceitando|recebendo) (candidaturas|inscricoes)|nao aceita mais (candidaturas|inscricoes)|(candidaturas|inscricoes) (ja )?(foram )?(encerradas|finalizadas)|vaga (esta )?(fechada|expirada|finalizada|inativa)|esta vaga (foi )?(fechada|expirou|expirada|finalizada|pausada)/.test(t);
+}
+
+/** A página diz que esta pessoa JÁ se candidatou a esta vaga? Só lê o texto visível. @param {string} texto */
+function jaInscrita(texto) {
+  const t = String(texto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return /voce ja (se )?(candidatou|inscreveu)|voce ja esta (candidatad[oa]|inscrit[oa])|ja se candidatou (a|para|nesta|nessa) (esta |essa )?vaga|candidatura (ja )?(foi )?(realizada|enviada) (com sucesso )?(nesta|para esta) vaga/.test(t);
+}
+
+module.exports = { acharInjecao, pedidoSuspeito, falaDeCaptcha, hostPermitido, vagaEncerrada, jaInscrita, PADROES_DE_INJECAO };

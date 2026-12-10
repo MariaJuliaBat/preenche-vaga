@@ -212,26 +212,28 @@ function fetchFalso(respostas) {
 test("GitHub: um Conector por repositório; issues viram Vagas Brutas, pull requests e fora são ignorados", async () => {
   const { chamadas, fetchImpl } = fetchFalso([{
     corpo: [
-      { title: "Dev Júnior React", html_url: "https://github.com/org/vagas/issues/1", body: "Remoto", labels: [{ name: "Júnior" }, "Remoto"], created_at: RECENTE, state: "open" },
-      { title: "PR qualquer", html_url: "https://github.com/org/vagas/pull/2", pull_request: {}, labels: [], created_at: RECENTE },
-      { title: "Fechada", html_url: "https://github.com/org/vagas/issues/3", labels: [], created_at: RECENTE, state: "closed" }
+      { title: "Dev Júnior React", html_url: "https://github.com/org/vagas/issues/1", body: "Remoto. Candidate-se: https://empresa.gupy.io/jobs/1", labels: [{ name: "Júnior" }, "Remoto"], created_at: RECENTE, state: "open" },
+      { title: "PR qualquer", html_url: "https://github.com/org/vagas/pull/2", pull_request: {}, labels: [], created_at: RECENTE, state: "open" },
+      { title: "Fechada", html_url: "https://github.com/org/vagas/issues/3", body: "https://empresa.gupy.io/jobs/3", labels: [], created_at: RECENTE, state: "closed" },
+      { title: "Sem destino", html_url: "https://github.com/org/vagas/issues/4", body: "Só texto, sem link nem e-mail.", labels: [], created_at: RECENTE, state: "open" }
     ]
   }]);
   const conectores = criarConectoresGithub({ repos: ["org/vagas", "org/outro"], token: "TOKEN-FALSO", fetchImpl, agora: () => HOJE });
   assert.deepStrictEqual(conectores.map((c) => c.nome), ["GitHub (org/vagas)", "GitHub (org/outro)"]);
 
   const vagas = await conectores[0].buscar({ foco: "geral" });
-  assert.strictEqual(vagas.length, 2);
+  // Só a issue aberta com destino vira vaga: PR, issue fechada e issue sem link nem e-mail ficam de fora.
+  assert.strictEqual(vagas.length, 1);
   assert.deepStrictEqual(vagas[0].rotulos, ["Júnior", "Remoto"]);
-  assert.strictEqual(vagas[0].url, "https://github.com/org/vagas/issues/1");
+  assert.strictEqual(vagas[0].url, "https://empresa.gupy.io/jobs/1"); // o destino real, nunca o html_url do GitHub
+  assert.strictEqual(vagas[0].canal, "link");
   assert.strictEqual(vagas[0].publicadaEm, RECENTE);
-  assert.strictEqual(vagas[1].encerrada, true);
   assert.match(chamadas[0].url, /repos\/org\/vagas\/issues\?state=open/);
   assert.strictEqual(chamadas[0].init.headers.Authorization, "Bearer TOKEN-FALSO");
 });
 
 test("GitHub: a busca focada no DF usa a Search API com Brasília", async () => {
-  const { chamadas, fetchImpl } = fetchFalso([{ corpo: { items: [{ title: "Dev Jr", html_url: "https://github.com/org/vagas/issues/9", labels: [], created_at: RECENTE, state: "open" }] } }]);
+  const { chamadas, fetchImpl } = fetchFalso([{ corpo: { items: [{ title: "Dev Jr", html_url: "https://github.com/org/vagas/issues/9", body: "vaga: https://jobs.lever.co/x/9", labels: [], created_at: RECENTE, state: "open" }] } }]);
   const [conector] = criarConectoresGithub({ repos: ["org/vagas"], fetchImpl });
   const vagas = await conector.buscar({ foco: "df" });
   assert.strictEqual(vagas.length, 1);

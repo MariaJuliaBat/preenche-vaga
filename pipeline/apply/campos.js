@@ -26,6 +26,21 @@ function reconhecerCampo(textos) {
   return null;
 }
 
+/**
+ * Pergunta fechada com resposta fixa (indicação, vínculo atual, origem da vaga)? O primeiro texto que casa vence.
+ * @param {string[]} textos
+ * @returns {{ campo: string, tipo: "radio" | "combobox", resposta?: string, preferencias?: string[] } | null}
+ */
+function respostaFixa(textos) {
+  const regras = /** @type {any[]} */ (globalThis.MAPEAMENTO_RESPOSTAS_FIXAS);
+  for (const original of textos) {
+    if (!limpar(original)) continue;
+    const achada = regras.find((r) => r.palavras.some((/** @type {string} */ p) => contem(original, p)));
+    if (achada) return achada;
+  }
+  return null;
+}
+
 /** O texto é de um Aceite (termos, privacidade, veracidade)? (P26) @param {string[]} textos */
 function ehAceite(textos) {
   return textos.some((original) => MAPEAMENTO_ACEITES.some((/** @type {string} */ p) => contem(original, p)));
@@ -80,13 +95,46 @@ function montarDados(perfil, complementares) {
   return Object.fromEntries(Object.entries(bruto).filter(([, v]) => typeof v === "string" && v.trim() !== ""));
 }
 
+/** @param {string} t */
+const token = (t) => limpar(t).split(/[^a-z0-9]+/).filter(Boolean);
+
+/**
+ * Campo que guarda só um PEDAÇO do dado (DDD separado do número, dia/mês/ano em três caixas), reconhecido pelo maxlength e pelos nomes.
+ * Devolve o pedaço, `null` se é um pedaço mas não dá para saber qual (não digita nada) ou `undefined` se não é campo parcial.
+ * @param {string | null} campo @param {string} valor @param {{ maxLength?: number, textos?: string[], temDdd?: boolean }} ctx
+ * @returns {string | null | undefined}
+ */
+function valorParcial(campo, valor, { maxLength = 0, textos = [], temDdd = false } = {}) {
+  if (!maxLength) return undefined;
+  const digitos = String(valor).replace(/\D/g, "");
+  if (campo === "telefone" && temDdd) {
+    const local = digitos.length > 11 ? digitos.replace(/^0?(55)?/, "") : digitos.replace(/^0+/, "");
+    if (maxLength <= 3) return local.slice(0, 2); // DDD
+    return local.slice(2) || null; // número, sem o DDD
+  }
+  if (campo === "dataNascimento" && maxLength <= 4 && /^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    const [ano, mes, dia] = valor.split("-");
+    const palavras = textos.flatMap(token);
+    if (palavras.some((p) => ["aaaa", "yyyy", "year", "ano"].includes(p))) return ano;
+    if (palavras.some((p) => ["mm", "month", "mes"].includes(p))) return mes;
+    if (palavras.some((p) => ["dd", "day", "dia"].includes(p))) return dia;
+    return null;
+  }
+  return undefined;
+}
+
 /** AAAA-MM-DD → DD/MM/AAAA. @param {string} iso */
 const dataBrasileira = (iso) => iso.split("-").reverse().join("/");
 
-/** Valor no formato que o `input` aceita (date pede ISO; texto, DD/MM/AAAA). @param {string} campo @param {string} valor @param {string} tipo */
-function formatarValor(campo, valor, tipo) {
+/** Valor no formato que o `input` aceita (date pede ISO; texto, DD/MM/AAAA). @param {string} campo @param {string} valor @param {string} tipo @param {{ ddi?: boolean }} [opcoes] `ddi`: o campo de telefone tem "+" na frente e pede o código do país */
+function formatarValor(campo, valor, tipo, { ddi = false } = {}) {
+  // Telefone internacional (campo com "+" na frente, que espera o código do país): sem o 55, o "61" do DDD vira o código do país.
+  if (campo === "telefone" && ddi) {
+    const digitos = String(valor).replace(/\D/g, "").replace(/^0+/, "");
+    return /^55\d{10,11}$/.test(digitos) ? digitos : `55${digitos}`;
+  }
   if (campo === "dataNascimento" && /^\d{4}-\d{2}-\d{2}$/.test(valor)) return tipo === "date" ? valor : dataBrasileira(valor);
   return valor;
 }
 
-module.exports = { reconhecerCampo, ehAceite, escolherOpcao, montarDados, formatarValor, limpar };
+module.exports = { valorParcial, reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, montarDados, formatarValor, limpar };

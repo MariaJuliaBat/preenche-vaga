@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
-const { reconhecerCampo, ehAceite, escolherOpcao, montarDados, formatarValor } = require("../../../pipeline/apply/campos");
+const { valorParcial, reconhecerCampo, ehAceite, escolherOpcao, montarDados, formatarValor } = require("../../../pipeline/apply/campos");
 const { lerComplementares } = require("../../../pipeline/perfil/complementares");
 
 const raiz = path.join(__dirname, "..", "..", "..");
@@ -23,6 +23,19 @@ test("A8: o Sinônimo específico vence o genérico", () => {
   assert.strictEqual(reconhecerCampo(["Nome completo"]), "nome");
   assert.strictEqual(reconhecerCampo(["Estado civil"]), "estadoCivil");
   assert.strictEqual(reconhecerCampo(["Estado"]), "estado");
+});
+
+test("telefone com '+' na frente (campo internacional) recebe o código do país 55; sem o '+' fica como está", () => {
+  assert.strictEqual(formatarValor("telefone", "(61) 99911-5240", "tel", { ddi: true }), "5561999115240");
+  assert.strictEqual(formatarValor("telefone", "+55 (61) 99911-5240", "tel", { ddi: true }), "5561999115240"); // não duplica o 55
+  assert.strictEqual(formatarValor("telefone", "(61) 99911-5240", "tel"), "(61) 99911-5240");
+});
+
+test("e-mail secundário é reconhecido como outro dado (sem valor) e nunca recebe o e-mail principal", () => {
+  assert.strictEqual(reconhecerCampo(["E-mail secundário", "about.secondaryEmail"]), "emailSecundario");
+  assert.strictEqual(reconhecerCampo(["", "about.secondaryEmail"]), "emailSecundario");
+  assert.strictEqual(reconhecerCampo(["E-mail alternativo"]), "emailSecundario");
+  assert.strictEqual(reconhecerCampo(["E-mail", "about.email"]), "email"); // o principal continua igual
 });
 
 test("A8: identificação segue label, name, id, placeholder", () => {
@@ -112,4 +125,50 @@ test("A12/P27: a extensão não preenche campos que o Mapeamento novo reconhece 
   assert.strictEqual(v("g").checked, false);
   assert.strictEqual(v("h").checked, false);
   assert.strictEqual(v("i").files.length, 0);
+});
+
+// ---- Respostas fixas (Gupy "Dados adicionais") ----
+const { respostaFixa } = require("../../../pipeline/apply/campos");
+const { planejar } = require("../../../pipeline/apply/motor");
+
+test("respostaFixa: indicação e vínculo atual => Não; origem da vaga => combobox; salário, disponibilidade e deficiência não têm regra", () => {
+  assert.strictEqual(respostaFixa(["Alguém que trabalha nesta empresa indicou você para esta vaga?"]).campo, "indicacao");
+  assert.strictEqual(respostaFixa(["Você tem alguma indicação?"]).resposta, "nao");
+  assert.strictEqual(respostaFixa(["Você trabalha na empresa BIP Brasil?"]).campo, "vinculoComEmpresa");
+  assert.strictEqual(respostaFixa(["Você é colaborador(a) desta empresa?"]).campo, "vinculoComEmpresa");
+  assert.deepStrictEqual(respostaFixa(["Onde você encontrou essa vaga? (Opcional)"]).preferencias, ["LinkedIn", "Gupy", "Site de vagas"]);
+  for (const pergunta of ["Qual a sua pretensão salarial?", "Qual a sua disponibilidade para início?", "Você possui alguma deficiência?", "Conte sobre você"]) {
+    assert.strictEqual(respostaFixa([pergunta]), null, pergunta);
+  }
+});
+
+test("planejar: radios de indicação e vínculo marcam 'Não'; pretensão salarial obrigatória vira Pendência sem chute; dropdown opcional vazio não bloqueia", () => {
+  const radio = (idx, grupo, pergunta, rotuloProprio, extra = {}) => ({ idx, tipo: "radio", aparece: true, escondido: false, papel: false, textos: [], pergunta, grupo, valorOpcao: "", rotuloProprio, valorAtual: "", marcado: false, obrigatorio: false, opcoes: [], padraoDoSelect: false, ...extra });
+  const coleta = { campos: [
+    radio(0, "a", "Alguém que trabalha nesta empresa indicou você para esta vaga?", "Sim"), radio(1, "a", "Alguém que trabalha nesta empresa indicou você para esta vaga?", "Não", { escondido: true }),
+    radio(2, "b", "Você trabalha na empresa BIP Brasil?", "Sim", { papel: true }), radio(3, "b", "Você trabalha na empresa BIP Brasil?", "Não", { papel: true }),
+    radio(4, "c", "Qual a sua pretensão salarial?", "Até 3 mil", { obrigatorio: true }), radio(5, "c", "Qual a sua pretensão salarial?", "Acima de 3 mil", { obrigatorio: true }),
+    { idx: 6, tipo: "combobox", aparece: true, textos: [], pergunta: "Onde você encontrou essa vaga? (Opcional)", valorAtual: "", obrigatorio: false, opcoes: [] },
+    { idx: 7, tipo: "combobox", aparece: true, textos: [], pergunta: "Qual o seu nível de inglês?", valorAtual: "", obrigatorio: false, opcoes: [] }
+  ] };
+  const { acoes, motivos } = planejar(coleta, { dados: {}, temCv: false });
+  assert.deepStrictEqual(acoes.filter((a) => a.tipo === "marcar").map((a) => [a.idx, a.via]), [[1, "rotulo"], [3, "clique"]]);
+  assert.deepStrictEqual(acoes.filter((a) => a.tipo === "combobox").map((a) => a.idx), [6]); // só a origem da vaga tem regra
+  assert.deepStrictEqual(motivos.map((m) => m.motivo), ["campo obrigatório sem dado"]);
+  assert.match(motivos[0].campo, /pretensão salarial/);
+});
+
+test("campos divididos: DDD e número em caixas separadas, dia/mês/ano em três caixas; nunca o valor inteiro numa caixa curta", () => {
+  const tel = "(61) 99911-5240";
+  assert.strictEqual(valorParcial("telefone", tel, { maxLength: 2, temDdd: true }), "61");
+  assert.strictEqual(valorParcial("telefone", tel, { maxLength: 9, temDdd: true }), "999115240");
+  assert.strictEqual(valorParcial("telefone", "+55 (61) 99911-5240", { maxLength: 2, temDdd: true }), "61");
+  assert.strictEqual(valorParcial("telefone", tel, { maxLength: 15, temDdd: false }), undefined); // telefone inteiro: segue o formato normal
+  const nasc = (textos, maxLength) => valorParcial("dataNascimento", "2000-09-19", { maxLength, textos });
+  assert.strictEqual(nasc(["txtBirthDay_Day", "dd"], 2), "19");
+  assert.strictEqual(nasc(["txtBirthDay_Month", "mm"], 2), "09");
+  assert.strictEqual(nasc(["txtBirthDay_Year", "aaaa"], 4), "2000");
+  assert.strictEqual(nasc(["algo"], 2), null); // pedaço sem saber qual: não digita nada
+  assert.strictEqual(valorParcial("dataNascimento", "2000-09-19", { maxLength: 10, textos: ["Data de nascimento"] }), undefined); // campo inteiro
+  assert.strictEqual(valorParcial("cpf", "000.000.000-00", { maxLength: 14 }), undefined);
 });

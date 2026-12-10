@@ -65,13 +65,13 @@ function mostrarExecucao(exec) {
   saida.textContent = exec.linhas.join("\n");
   if (noFim) saida.scrollTop = saida.scrollHeight;
   const status = $("status-execucao");
-  if (exec.rodando) { status.className = "status"; status.textContent = exec.etapa === "login" ? "Janela de login aberta no seu computador: entre na conta e feche a janela." : `Rodando ${exec.etapa}${exec.dryRun ? " (simulação)" : ""}…${exec.etapa === "candidatura" && !exec.dryRun ? " (abas com Pendência ficam abertas: termine à mão e feche a janela)" : ""}`; }
+  if (exec.rodando) { status.className = "status"; status.textContent = exec.etapa === "login" ? "Janela de login aberta no seu computador: entre na conta e feche a janela." : `Rodando ${exec.etapa}${exec.dryRun ? " (simulação)" : ""}…${exec.etapa === "candidatura" && !exec.dryRun ? " (só ficam abertas as abas preenchidas, para você revisar: termine à mão e feche a janela)" : ""}`; }
   else if (exec.fim) { status.className = `status ${exec.codigo === 0 ? "ok" : "erro"}`; status.textContent = exec.codigo === 0 ? `Concluído (${exec.etapa}).` : `Terminou com erro (código ${exec.codigo}).`; }
   for (const id of BOTOES_DE_EXECUCAO) $(id).disabled = exec.rodando;
 }
 
 let autoSubmitLigado = false;
-const BOTOES_DE_EXECUCAO = ["rodar-radar", "rodar-cv", "rodar-candidatura", "login-gupy", "login-indeed", "login-infojobs", "login-branco"];
+const BOTOES_DE_EXECUCAO = ["rodar-radar", "rodar-cv", "rodar-cv-forcar", "rodar-candidatura", "login-gupy", "login-indeed", "login-infojobs", "login-branco"];
 let esperaAnterior = false;
 let assistenteOcupado = false; // evita que o polling reabilite o botão durante o streaming
 async function atualizarEstado() {
@@ -99,7 +99,8 @@ async function atualizarEstado() {
 async function executar(etapa, extra = {}) {
   const simulacao = $("simulacao").checked;
   if (!simulacao && etapa !== "candidatura" && !window.confirm("Sem simulação, o Pipeline escreve na planilha. Continuar?")) return;
-  await enviarExecucao({ etapa, dryRun: simulacao, ...(simulacao ? {} : { confirmar: true }), ...extra });
+  const limite = etapa === "candidatura" ? { limite: Number($("limite").value) || 3 } : {};
+  await enviarExecucao({ etapa, dryRun: simulacao, ...(simulacao ? {} : { confirmar: true }), ...limite, ...extra });
 }
 
 // A candidatura sem simulação passa por um painel de confirmação explícito (D16) e só então leva confirmarEnvioReal.
@@ -132,6 +133,10 @@ async function enviarExecucao(corpo) {
 }
 $("rodar-radar").addEventListener("click", () => executar("radar"));
 $("rodar-cv").addEventListener("click", () => executar("curriculo"));
+$("rodar-cv-forcar").addEventListener("click", () => {
+  if (!window.confirm("Regerar o currículo de TODAS as vagas Se candidatar, sobrescrevendo os PDFs existentes? Sem simulação, a planilha também é atualizada.")) return;
+  executar("curriculo", { forcar: true });
+});
 $("rodar-candidatura").addEventListener("click", pedirCandidatura);
 $("login-gupy").addEventListener("click", () => enviarExecucao({ etapa: "login", portal: "gupy" }));
 $("login-indeed").addEventListener("click", () => enviarExecucao({ etapa: "login", portal: "indeed" }));

@@ -125,7 +125,8 @@ function criarServidor({ config, executor = criarExecutor(), assistente = null }
         if (!dryRun && corpo.confirmar !== true) return json(res, 400, { erro: "Sem simulação a planilha é escrita: envie confirmar: true." });
         // D16: candidatura sem simulação pode ENVIAR de verdade (se AUTO_SUBMIT=true): exige uma segunda confirmação, só dela.
         if (etapa === "candidatura" && !dryRun && corpo.confirmarEnvioReal !== true) return json(res, 400, { erro: "Sem simulação a candidatura pode enviar de verdade: envie confirmarEnvioReal: true." });
-        const resultado = executor.iniciar({ etapa, dryRun });
+        const limite = corpo.limite === undefined || corpo.limite === null || corpo.limite === "" ? null : Number(corpo.limite); // --limit: só candidatura
+        const resultado = executor.iniciar({ etapa, dryRun, forcar: corpo.forcar === true, limite }); // forcar = --force (regera todos os CVs; só curriculo)
         return resultado.ok ? json(res, 202, executor.estado()) : json(res, resultado.status, { erro: resultado.erro });
       }
 

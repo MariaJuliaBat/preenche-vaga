@@ -33,6 +33,14 @@ const TERMOS_AREA_TI = [
 // Se a área só bate por um termo genérico, estas expressões mostram que NÃO é de TI.
 const NAO_E_TI = /(redes sociais|social media|suporte (ao cliente|comercial|administrativo|de vendas|ao consumidor)|atendimento ao cliente|analise de dados de (vendas|mercado)|testes? (de laboratorio|clinicos?|de qualidade de produto))/;
 
+// Vaga exclusiva para PcD: descartada, salvo INCLUIR_VAGAS_PCD=true. Termos já normalizados; "pcd" cobre "vaga afirmativa PcD" e "exclusiva PcD".
+const TERMOS_PCD = ["pcd", "pessoa com deficiencia", "pessoas com deficiencia", "vaga afirmativa pcd", "exclusiva pcd"];
+
+// Áreas fora do foco (provedores de internet, telecom e suporte de campo). Palavra solta ("isp", "telecom") só vale no título e nos rótulos,
+// porque na descrição pode ser só o ramo da empresa; expressões inteiras valem também na descrição.
+const AREAS_FORA_NO_TITULO = ["provedor de internet", "provedores de internet", "isp", "telecom", "telecomunicacoes", "suporte de campo", "suporte em campo", "tecnico de campo", "tecnica de campo", "field service"];
+const AREAS_FORA_NA_DESCRICAO = ["provedor de internet", "provedores de internet", "suporte de campo", "suporte em campo", "tecnico de campo", "tecnica de campo"];
+
 const ENCERRADA = /(vaga|processo seletivo|inscricoes|candidaturas) (esta |foi )?(encerrad[oa]s?|fechad[oa]s?|preenchid[oa]s?|finalizad[oa]s?)/;
 const NAO_REMUNERADA = /(voluntari[oa]|nao remunerad[oa]|sem remuneracao|trabalho gratuito)/;
 const EXCECAO_BOLSA = /(bolsa|iniciacao cientifica|pibic|pibit|pesquisa academica|pesquisa cientifica)/;
@@ -48,8 +56,10 @@ function detectarNivel(vaga) {
   const campo = normalizar([vaga.titulo, vaga.nivel, ...(vaga.rotulos || [])].filter(Boolean).join(" | "));
   const forte = acharTermo(campo, NIVEIS_BLOQUEADOS_FORTES);
   if (forte) return { tipo: "bloqueado", termo: forte };
+  // Título que cita Pleno ou Sênior exige experiência plena, mesmo ao lado de "Júnior" ("Júnior/Pleno"): bloqueia.
+  const noTitulo = acharTermo(normalizar(vaga.titulo).replace(/pl\/sql/g, " "), NIVEIS_BLOQUEADOS);
+  if (noTitulo) return { tipo: "bloqueado", termo: noTitulo };
   const permitido = acharTermo(campo, NIVEIS_PERMITIDOS);
-  // "Júnior/Pleno" serve para quem é Júnior, então a vaga fica.
   if (permitido) return { tipo: "permitido", termo: permitido };
   const bloqueado = acharTermo(campo, NIVEIS_BLOQUEADOS);
   if (bloqueado) return { tipo: "bloqueado", termo: bloqueado };
@@ -126,7 +136,7 @@ function alertasDeFormacao(vaga, perfil) {
 
 /**
  * @param {import("./tipos").VagaBruta} vaga
- * @param {{ hoje: Date, vigenciaDias: number, perfil?: import("./tipos").Perfil }} ctx
+ * @param {{ hoje: Date, vigenciaDias: number, perfil?: import("./tipos").Perfil, incluirPcd?: boolean }} ctx
  * @returns {Classificacao}
  */
 function classificar(vaga, ctx) {
@@ -142,6 +152,15 @@ function classificar(vaga, ctx) {
   if (suspeito) return descarte("texto suspeito", suspeito);
 
   if (vaga.encerrada || ENCERRADA.test(normalizar(textoCompleto))) return descarte("encerrada");
+
+  if (!ctx.incluirPcd) {
+    const pcd = acharTermo(normalizar(textoCompleto), TERMOS_PCD);
+    if (pcd) return descarte("PcD", pcd);
+  }
+
+  const campoDaArea = normalizar([vaga.titulo, vaga.nivel, ...(vaga.rotulos || [])].filter(Boolean).join(" | "));
+  const areaFora = acharTermo(campoDaArea, AREAS_FORA_NO_TITULO) || acharTermo(normalizar(vaga.descricao), AREAS_FORA_NA_DESCRICAO);
+  if (areaFora) return descarte("área", `fora do foco: ${areaFora}`);
 
   const data = lerData(vaga.publicadaEm);
   if (data) {

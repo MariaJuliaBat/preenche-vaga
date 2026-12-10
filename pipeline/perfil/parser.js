@@ -12,10 +12,11 @@ const TITULOS_DE_SECAO = {
   habilidades: ["habilidades", "habilidades tecnicas", "competencias", "competencias tecnicas", "skills", "tecnologias", "conhecimentos", "conhecimentos tecnicos", "stack",
     "ferramentas", "ferramentas e tecnologias", "linguagens", "linguagens e frameworks"],
   idiomas: ["idiomas", "linguas"],
+  voluntariado: ["voluntariado", "atividades voluntarias", "experiencia voluntaria", "experiencias voluntarias", "trabalho voluntario", "trabalhos voluntarios", "acoes voluntarias"],
   // Seções que o Pipeline não usa: reconhecer o título evita que as linhas dela caiam na seção anterior (ex.: Idiomas).
   ignorar: ["resumo", "resumo profissional", "objetivo", "sobre", "sobre mim", "perfil", "perfil profissional", "contato", "contatos", "dados pessoais",
     "cursos", "certificacoes", "certificados", "cursos e certificacoes", "certificacoes e cursos", "licencas e certificacoes", "cursos complementares",
-    "formacao complementar", "atividades extracurriculares", "atividades", "voluntariado", "referencias", "premios", "conquistas", "premios e conquistas",
+    "formacao complementar", "atividades extracurriculares", "atividades", "referencias", "premios", "conquistas", "premios e conquistas",
     "soft skills", "habilidades comportamentais", "competencias comportamentais", "links", "redes sociais", "interesses", "hobbies", "publicacoes", "portfolio"]
 };
 
@@ -316,7 +317,7 @@ function parsearIdentificacao(linhasDoCabecalho, texto) {
 function parsearPerfil(texto) {
   const linhas = String(texto || "").split("\n");
   /** @type {Record<string, string[]>} */
-  const secoes = { cabecalho: [], formacao: [], experiencia: [], projetos: [], habilidades: [], idiomas: [], ignorar: [] };
+  const secoes = { cabecalho: [], formacao: [], experiencia: [], projetos: [], habilidades: [], idiomas: [], voluntariado: [], ignorar: [] };
   let atual = "cabecalho";
   let achouSecao = false;
   /** @type {Set<string>} */
@@ -346,14 +347,16 @@ function parsearPerfil(texto) {
 
   const habilidades = parsearHabilidades(secoes.habilidades, secoes.idiomas);
   const todas = [...habilidades.tecnicas, ...habilidades.ferramentas];
-  const experiencias = [...parsearItens(secoes.experiencia, "experiencia"), ...parsearItens(secoes.projetos, "projeto")]
+  /** Tecnologias do item: as declaradas e as habilidades do Doc que o próprio item cita. @param {ReturnType<typeof parsearItens>} itens */
+  const comTecnologias = (itens) => itens
     .filter((e) => e.titulo || e.organizacao)
     .map((e) => {
-      // Tecnologias do item: as declaradas e as habilidades do Doc que o próprio item cita.
       const textoDoItem = normalizar([e.titulo, ...e.descricao].join(" "));
       const citadas = todas.filter((h) => acharTermo(textoDoItem, [normalizar(h)]));
       return { ...e, tecnologias: [...new Set([...e.tecnologias, ...citadas])] };
     });
+  const experiencias = comTecnologias([...parsearItens(secoes.experiencia, "experiencia"), ...parsearItens(secoes.projetos, "projeto")]);
+  const voluntariado = comTecnologias(parsearItens(secoes.voluntariado, "experiencia"));
 
   /** @type {string[]} */
   const avisos = [];
@@ -361,7 +364,7 @@ function parsearPerfil(texto) {
     if (!vistas.has(chave)) avisos.push(`Não achei a seção ${rotulo} no Currículo Base.`);
   }
 
-  const perfil = { identificacao, formacao: parsearFormacao(secoes.formacao), experiencias, habilidades };
+  const perfil = { identificacao, formacao: parsearFormacao(secoes.formacao), experiencias, voluntariado, habilidades };
   if (perfil.formacao.length === 0 && perfil.experiencias.length === 0 && todas.length === 0) {
     throw new Error("Reconheci os títulos, mas não consegui ler nenhum item de Formação, Experiência, Projetos ou Habilidades.");
   }

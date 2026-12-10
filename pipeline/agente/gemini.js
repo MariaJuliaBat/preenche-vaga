@@ -1,7 +1,10 @@
 // Cliente mínimo da API REST do Gemini (sem SDK: cada chamada fica à vista). Só `fetch`, injetável nos testes.
 // A chave vai no cabeçalho x-goog-api-key, nunca na URL, e nunca aparece em mensagem de erro.
 const URL_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const MODELO_PADRAO = "gemini-3.5-flash"; // gemini-2.5-flash deu 404 em contas novas; troque com GEMINI_MODEL (ex.: gemini-3.8-flash)
+// Padrões só valem quando GEMINI_MODEL / GEMINI_FALLBACK_MODEL não estão no .env.
+const MODELO_PADRAO = "gemini-3.8-flash";
+const MODELO_RESERVA_PADRAO = "gemini-3.5-flash-lite";
+const ESPERA_RETRY_MS = 1000;
 
 /**
  * Motivo real do erro da API (campo error.message do JSON), sem eco da chave.
@@ -46,27 +49,39 @@ async function* lerSse(corpo) {
  * @property {any[]} contents
  * @property {any[]} [tools] declarações de função
  * @property {object} [responseSchema] força JSON no formato dado (Structured Output)
+ * @property {boolean} [buscaNaWeb] liga a busca do Google (a API não aceita junto com responseSchema)
  */
 
-/** @param {{ apiKey: string, modelo?: string, fetchImpl?: typeof fetch }} args */
-function criarClienteGemini({ apiKey, modelo = MODELO_PADRAO, fetchImpl = fetch }) {
+/**
+ * Com HTTP 503 (modelo sobrecarregado): tenta o modelo principal de novo e, se persistir, o modelo de reserva.
+ * @param {{ apiKey: string, modelo?: string, modeloReserva?: string, fetchImpl?: typeof fetch, esperaMs?: number }} args
+ */
+function criarClienteGemini({ apiKey, modelo = MODELO_PADRAO, modeloReserva = MODELO_RESERVA_PADRAO, fetchImpl = fetch, esperaMs = ESPERA_RETRY_MS }) {
   if (!apiKey) throw new Error("GEMINI_API_KEY ausente: coloque a chave no .env (veja .env.example).");
 
   /** @param {PedidoGemini} p */
   const corpoDoPedido = (p) => ({
     systemInstruction: { parts: [{ text: p.systemInstruction }] },
     contents: p.contents,
-    ...(p.tools?.length ? { tools: [{ functionDeclarations: p.tools }] } : {}),
+    // Busca na web (grounding) e declarações de função não se misturam; a busca vale só para pedidos de texto livre (sem responseSchema).
+    ...(p.buscaNaWeb ? { tools: [{ google_search: {} }] } : p.tools?.length ? { tools: [{ functionDeclarations: p.tools }] } : {}),
     generationConfig: { temperature: 0.2, ...(p.responseSchema ? { responseMimeType: "application/json", responseSchema: p.responseSchema } : {}) }
   });
 
   /** @param {string} metodo @param {PedidoGemini} pedido */
   async function chamar(metodo, pedido) {
-    const resposta = await fetchImpl(`${URL_BASE}/models/${modelo}:${metodo}`, {
+    /** @param {string} m */
+    const enviar = (m) => fetchImpl(`${URL_BASE}/models/${m}:${metodo}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(corpoDoPedido(pedido))
     });
+    let resposta = await enviar(modelo);
+    if (resposta.status === 503) {
+      await new Promise((r) => setTimeout(r, esperaMs));
+      resposta = await enviar(modelo);
+      if (resposta.status === 503 && modeloReserva && modeloReserva !== modelo) resposta = await enviar(modeloReserva);
+    }
     if (!resposta.ok) {
       const detalhe = await detalheDoErro(resposta, apiKey);
       throw new Error(`O Gemini recusou o pedido (HTTP ${resposta.status})${detalhe ? `: ${detalhe}` : ""}.`);
@@ -89,4 +104,4 @@ function criarClienteGemini({ apiKey, modelo = MODELO_PADRAO, fetchImpl = fetch 
   };
 }
 
-module.exports = { criarClienteGemini, detalheDoErro, lerSse, MODELO_PADRAO };
+module.exports = { criarClienteGemini, detalheDoErro, lerSse, MODELO_PADRAO, MODELO_RESERVA_PADRAO };

@@ -29,3 +29,25 @@ test("erro de embeddings inclui error.message e a URL não duplica models/", asy
   await assert.rejects(v.vetorizar(["a"]), /HTTP 403.*sem permissão/);
   assert.ok(!url.includes("models/models"));
 });
+
+const ok = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "oi" }] } }] }) });
+
+test("503 repete no modelo principal e depois usa o modelo de reserva", async () => {
+  const urls = [];
+  const f = async (/** @type {string} */ u) => { urls.push(u); return urls.length < 3 ? falha(503, "sobrecarregado")() : ok(); };
+  const c = criarClienteGemini({ apiKey: CHAVE, modelo: "principal", modeloReserva: "reserva", esperaMs: 0, fetchImpl: /** @type {any} */ (f) });
+  assert.equal(await c.gerar(pedido), "oi");
+  assert.deepEqual(urls.map((u) => u.match(/models\/([^:]+):/)[1]), ["principal", "principal", "reserva"]);
+});
+
+test("503 que passa no retry não chama o modelo de reserva; outros erros não repetem", async () => {
+  const urls = [];
+  const f = async (/** @type {string} */ u) => { urls.push(u); return urls.length < 2 ? falha(503, "x")() : ok(); };
+  const c = criarClienteGemini({ apiKey: CHAVE, modelo: "principal", modeloReserva: "reserva", esperaMs: 0, fetchImpl: /** @type {any} */ (f) });
+  await c.gerar(pedido);
+  assert.equal(urls.length, 2);
+  let n = 0;
+  const g = criarClienteGemini({ apiKey: CHAVE, esperaMs: 0, fetchImpl: /** @type {any} */ (async () => { n++; return falha(429, "cota")(); }) });
+  await assert.rejects(g.gerar(pedido), /HTTP 429/);
+  assert.equal(n, 1);
+});
