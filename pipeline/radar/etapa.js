@@ -1,7 +1,7 @@
 // Etapa "radar" da CLI: monta os Conectores, roda o Radar e registra o Lote Final na Planilha de Controle.
 // Com --dry-run (config.escreverPlanilha=false) lê a planilha para deduplicar, mas não escreve nada (RD22).
 const { extrairIdGoogle } = require("../config");
-const { criarClienteSheets, lerVagas, registrarVagas } = require("../sheets");
+const { criarClienteSheets, lerVagas, registrarVagas, STATUS_ENVIO_EMAIL } = require("../sheets");
 const { lerTextoDoc } = require("../google-docs");
 const { obterPerfil, perfilParaRadar } = require("../perfil");
 const { salvarLote } = require("../lote-arquivo");
@@ -18,14 +18,16 @@ const MAX_DESCRICAO_SALVA = 6000;
 function paraVagaDaPlanilha(a) {
   const modalidade = a.modalidade ? ROTULO[/** @type {keyof typeof ROTULO} */ (a.modalidade)] : "";
   const local = a.ehVagaDF ? `${modalidade} - Brasília/DF` : modalidade;
+  const porEmail = a.vaga.canal === "email" && a.vaga.email;
   return {
     titulo: a.vaga.titulo,
     url: a.vaga.url,
     empresa: a.vaga.empresa || "Não informada",
     site: a.vaga.fonte,
     situacao: "pendente",
-    motivoPendencia: "Radar - aguardando currículo e revisão",
-    observacoes: [local, ...a.alertas].filter(Boolean).join(" | ")
+    // E-mail: a CLI nunca abre navegador para essa vaga; a Candidata envia o e-mail à mão com o currículo gerado.
+    motivoPendencia: porEmail ? STATUS_ENVIO_EMAIL : "Radar - aguardando currículo e revisão",
+    observacoes: [local, ...a.alertas, ...(porEmail ? [`E-mail: ${a.vaga.email}`] : [])].filter(Boolean).join(" | ")
   };
 }
 
@@ -65,7 +67,7 @@ function criarEtapaRadar(deps = {}) {
   return async function etapaRadar(/** @type {{ config: any, resultado: any, logs: any }} */ { config, resultado, logs }) {
     const planilhaId = extrairIdGoogle(config.googleSheetUrl);
     const cliente = deps.clienteSheets || criarClienteSheets({ contaDeServico: config.contaDeServico });
-    const conectores = deps.conectores || criarConectores(config);
+    const conectores = deps.conectores || criarConectores(config, (tipo, entrada) => logs.registrar(config.pastas.logs, tipo, entrada));
 
     const { urlsExistentes } = await lerVagas(cliente, planilhaId);
     const perfil = await carregarPerfil(config, resultado, deps);
@@ -76,6 +78,7 @@ function criarEtapaRadar(deps = {}) {
       perfil,
       vigenciaDias: config.radar.vigenciaDias,
       maxLote: config.radar.maxVagasLote,
+      incluirPcd: Boolean(config.radar.incluirPcd),
       hoje: deps.hoje,
       registrar: (tipo, entrada) => logs.registrar(config.pastas.logs, tipo, entrada)
     });

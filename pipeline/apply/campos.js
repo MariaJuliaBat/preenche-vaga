@@ -26,6 +26,21 @@ function reconhecerCampo(textos) {
   return null;
 }
 
+/**
+ * Pergunta fechada com resposta fixa (indicação, vínculo atual, origem da vaga)? O primeiro texto que casa vence.
+ * @param {string[]} textos
+ * @returns {{ campo: string, tipo: "radio" | "combobox", resposta?: string, preferencias?: string[] } | null}
+ */
+function respostaFixa(textos) {
+  const regras = /** @type {any[]} */ (globalThis.MAPEAMENTO_RESPOSTAS_FIXAS);
+  for (const original of textos) {
+    if (!limpar(original)) continue;
+    const achada = regras.find((r) => r.palavras.some((/** @type {string} */ p) => contem(original, p)));
+    if (achada) return achada;
+  }
+  return null;
+}
+
 /** O texto é de um Aceite (termos, privacidade, veracidade)? (P26) @param {string[]} textos */
 function ehAceite(textos) {
   return textos.some((original) => MAPEAMENTO_ACEITES.some((/** @type {string} */ p) => contem(original, p)));
@@ -89,4 +104,4 @@ function formatarValor(campo, valor, tipo) {
   return valor;
 }
 
-module.exports = { reconhecerCampo, ehAceite, escolherOpcao, montarDados, formatarValor, limpar };
+module.exports = { reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, montarDados, formatarValor, limpar };

@@ -93,7 +93,7 @@ function criarAgenteDoProjeto({ raiz, pastaSaida, env, cliente, rag }) {
   const { criarRag } = require("../rag");
   const { criarFerramentas } = require("./ferramentas");
   const { lerVagasLocais, lerPerfilLocal } = require("./fontes");
-  const c = cliente || criarClienteGemini({ apiKey: env.GEMINI_API_KEY || "", modelo: env.GEMINI_MODEL || undefined });
+  const c = cliente || criarClienteGemini({ apiKey: env.GEMINI_API_KEY || "", modelo: env.GEMINI_MODEL || undefined, modeloReserva: env.GEMINI_FALLBACK_MODEL || undefined });
   const r = rag || criarRag({ raiz, pastaSaida, env });
   return criarAgente({ cliente: c, ferramentas: criarFerramentas({ rag: r, lerVagas: () => lerVagasLocais(pastaSaida), lerPerfil: () => lerPerfilLocal(pastaSaida) }) });
 }

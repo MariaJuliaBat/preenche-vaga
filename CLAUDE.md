@@ -40,7 +40,7 @@ candidaturas, e só com `AUTO_SUBMIT=true` fora do `--dry-run`. Specs: docs/spec
 
 ## Comandos
 - `npm run pipeline -- --help` — CLI do pipeline (`--only-radar`, `--only-cv`, `--only-apply`, `--dry-run`)
-- `npm run pipeline -- --login gupy|trampos` — abre o navegador para você entrar à mão (a sessão fica em output/sessao-navegador/)
+- `npm run pipeline -- --login` — abre o Brave com uma aba por plataforma (Gupy, InfoJobs, LinkedIn, Sólides) para você entrar à mão; espera ENTER ou o fechamento da janela. A sessão fica em `.brave-profile/` (fora do Git) e é a mesma do `--only-apply`
 - `npm run dashboard` — Dashboard em http://127.0.0.1:4173
 - `npm test`, `npm run lint`, `npm run typecheck`; porte ADK: `cd agente-adk && npm test`
 - `npx serve paginas-teste` — sobe as páginas de teste em http://localhost:3000

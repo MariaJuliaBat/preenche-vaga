@@ -113,3 +113,34 @@ test("A12/P27: a extensão não preenche campos que o Mapeamento novo reconhece 
   assert.strictEqual(v("h").checked, false);
   assert.strictEqual(v("i").files.length, 0);
 });
+
+// ---- Respostas fixas (Gupy "Dados adicionais") ----
+const { respostaFixa } = require("../../../pipeline/apply/campos");
+const { planejar } = require("../../../pipeline/apply/motor");
+
+test("respostaFixa: indicação e vínculo atual => Não; origem da vaga => combobox; salário, disponibilidade e deficiência não têm regra", () => {
+  assert.strictEqual(respostaFixa(["Alguém que trabalha nesta empresa indicou você para esta vaga?"]).campo, "indicacao");
+  assert.strictEqual(respostaFixa(["Você tem alguma indicação?"]).resposta, "nao");
+  assert.strictEqual(respostaFixa(["Você trabalha na empresa BIP Brasil?"]).campo, "vinculoComEmpresa");
+  assert.strictEqual(respostaFixa(["Você é colaborador(a) desta empresa?"]).campo, "vinculoComEmpresa");
+  assert.deepStrictEqual(respostaFixa(["Onde você encontrou essa vaga? (Opcional)"]).preferencias, ["LinkedIn", "Gupy", "Site de vagas"]);
+  for (const pergunta of ["Qual a sua pretensão salarial?", "Qual a sua disponibilidade para início?", "Você possui alguma deficiência?", "Conte sobre você"]) {
+    assert.strictEqual(respostaFixa([pergunta]), null, pergunta);
+  }
+});
+
+test("planejar: radios de indicação e vínculo marcam 'Não'; pretensão salarial obrigatória vira Pendência sem chute; dropdown opcional vazio não bloqueia", () => {
+  const radio = (idx, grupo, pergunta, rotuloProprio, extra = {}) => ({ idx, tipo: "radio", aparece: true, escondido: false, papel: false, textos: [], pergunta, grupo, valorOpcao: "", rotuloProprio, valorAtual: "", marcado: false, obrigatorio: false, opcoes: [], padraoDoSelect: false, ...extra });
+  const coleta = { campos: [
+    radio(0, "a", "Alguém que trabalha nesta empresa indicou você para esta vaga?", "Sim"), radio(1, "a", "Alguém que trabalha nesta empresa indicou você para esta vaga?", "Não", { escondido: true }),
+    radio(2, "b", "Você trabalha na empresa BIP Brasil?", "Sim", { papel: true }), radio(3, "b", "Você trabalha na empresa BIP Brasil?", "Não", { papel: true }),
+    radio(4, "c", "Qual a sua pretensão salarial?", "Até 3 mil", { obrigatorio: true }), radio(5, "c", "Qual a sua pretensão salarial?", "Acima de 3 mil", { obrigatorio: true }),
+    { idx: 6, tipo: "combobox", aparece: true, textos: [], pergunta: "Onde você encontrou essa vaga? (Opcional)", valorAtual: "", obrigatorio: false, opcoes: [] },
+    { idx: 7, tipo: "combobox", aparece: true, textos: [], pergunta: "Qual o seu nível de inglês?", valorAtual: "", obrigatorio: false, opcoes: [] }
+  ] };
+  const { acoes, motivos } = planejar(coleta, { dados: {}, temCv: false });
+  assert.deepStrictEqual(acoes.filter((a) => a.tipo === "marcar").map((a) => [a.idx, a.via]), [[1, "rotulo"], [3, "clique"]]);
+  assert.deepStrictEqual(acoes.filter((a) => a.tipo === "combobox").map((a) => a.idx), [6]); // só a origem da vaga tem regra
+  assert.deepStrictEqual(motivos.map((m) => m.motivo), ["campo obrigatório sem dado"]);
+  assert.match(motivos[0].campo, /pretensão salarial/);
+});

@@ -21,7 +21,11 @@ const CIDADES_FORA = [
   "sao jose do rio preto", "sao jose dos campos", "ribeirao preto", "campinas", "sorocaba", "guarulhos", "osasco", "barueri", "santo andre", "sao bernardo do campo",
   "belo horizonte", "uberlandia", "contagem", "juiz de fora", "niteroi", "curitiba", "londrina", "maringa", "joinville", "blumenau", "florianopolis",
   "porto alegre", "caxias do sul", "salvador", "feira de santana", "recife", "fortaleza", "manaus", "belem", "goiania", "aparecida de goiania", "cuiaba",
-  "campo grande", "joao pessoa", "maceio", "aracaju", "teresina", "sao luis", "porto velho", "rio branco", "macapa", "boa vista", "palmas"
+  "campo grande", "joao pessoa", "maceio", "aracaju", "teresina", "sao luis", "porto velho", "rio branco", "macapa", "boa vista", "palmas",
+  "indaiatuba", "jundiai", "piracicaba", "bauru", "americana", "limeira", "franca", "marilia", "presidente prudente", "mogi das cruzes", "taubate", "jacarei",
+  "valinhos", "vinhedo", "hortolandia", "sumare", "itu", "diadema", "maua", "sao caetano do sul", "praia grande", "sao vicente", "volta redonda", "petropolis",
+  "nova iguacu", "duque de caxias", "betim", "montes claros", "ipatinga", "anapolis", "rio verde", "vila velha", "cariacica", "foz do iguacu", "ponta grossa",
+  "cascavel", "pelotas", "santa maria", "canoas", "novo hamburgo", "sao leopoldo"
 ];
 // Sigla do estado só vale em "Cidade, SP", "Cidade / SP" ou "(SP)"; "- GO" pode ser a linguagem Go, então traço só com as siglas que não são palavra.
 const UF_APOS_SEPARADOR = /(?:[,/(]\s*)(ac|al|ap|am|ba|ce|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)\s*(?:[)|,/]|$)/;
@@ -106,6 +110,9 @@ function detectarLocal(vaga) {
   if (menc.hibrido || menc.presencial) {
     return { modalidade: menc.hibrido ? "hibrido" : "presencial", ehVagaDF: false, situacao: "fora" };
   }
+  // Sem modalidade e sem DF: cidade inequívoca de fora citada na descrição também descarta (sigla de estado solta na descrição não vale).
+  const cidadeNaDescricao = df ? null : acharTermo(longo, CIDADES_FORA);
+  if (cidadeNaDescricao) return { modalidade: null, ehVagaDF: false, situacao: "fora", detalhe: `fora do DF: ${cidadeNaDescricao}` };
   // Só o nome de um lugar no DF, sem modalidade: presencial no DF.
   if (df) return { modalidade: "presencial", ehVagaDF: true, situacao: "elegivel" };
   return { modalidade: null, ehVagaDF: false, situacao: "desconhecido" };
