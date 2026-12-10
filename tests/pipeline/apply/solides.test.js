@@ -70,9 +70,21 @@ const PAGINA_EXPERIENCIAS = `<body><h1>Experiências</h1>
         window.__itens.push({ tipo, ...d }); lista.insertAdjacentHTML("beforeend", "<p>" + (d.occupation || d.course) + " " + (d.company || d.college) + "</p>"); m.innerHTML = "";
       };
     }
-    document.getElementById("aexp").onclick = () => abrir('<input name="experiences.professionalAdd.occupation"><input name="experiences.professionalAdd.company"><input name="experiences.professionalAdd.startDate"><input name="experiences.professionalAdd.endDate"><input type="checkbox" name="experiences.professionalAdd.current"><textarea name="experiences.professionalAdd.description"></textarea>', "Salvar experiência", "exp");
+    document.getElementById("aexp").onclick = () => abrir('<input name="experiences.professionalAdd.occupation"><input name="experiences.professionalAdd.company"><input name="experiences.professionalAdd.startDate"><input name="experiences.professionalAdd.endDate"><input type="checkbox" name="experiences.professionalAdd.current" style="display:none"><span>Ainda trabalho aqui</span><textarea name="experiences.professionalAdd.description"></textarea>', "Salvar experiência", "exp");
     document.getElementById("aform").onclick = () => abrir('<input name="experiences.courseAdd.course"><input name="experiences.courseAdd.college"><select name="experiences.courseAdd.level"><option value="">Nível do curso</option><option value="g">Graduação</option><option value="p">Pós Graduação</option></select><input name="experiences.courseAdd.endDate">', "Salvar formação", "form");
   </script></body>`;
+
+test("Sólides: item recusado não deixa o modal aberto e os próximos itens seguem", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  // O botão "Salvar experiência" não fecha o modal (a página recusou); o motor cancela e a formação, que é outro cartão, ainda entra.
+  const html = PAGINA_EXPERIENCIAS.replace('document.getElementById("salvar").onclick = () => {', 'document.getElementById("salvar").onclick = () => { if (tipo === "exp") return;');
+  await comPaginaSolides(html, "https://perfil.vagas.solides.com.br/curriculo?aba=experiencias", async (pagina) => {
+    const r = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: {} });
+    assert.deepStrictEqual(r.motivos.map((m) => m.motivo), ["não consegui adicionar a experiência", "não consegui adicionar a experiência"]);
+    assert.deepStrictEqual((await pagina.evaluate(() => globalThis.__itens)).map((i) => i.tipo), ["form"]);
+    assert.strictEqual(await pagina.locator("[role=dialog]").count(), 0); // nenhum modal ficou aberto
+  });
+});
 
 const PAGINA_OUTRAS = `<body><input name="other.zipCode"><input name="other.street"><input name="other.number"><input name="other.complement"><input name="other.salaryExpectation">
   <script>document.querySelector('[name="other.zipCode"]').addEventListener("input", (e) => { if (e.target.value.replace(/\\D/g, "").length === 8) setTimeout(() => { document.querySelector('[name="other.street"]').value = "Rua Exemplo"; }, 300); });</script></body>`;
