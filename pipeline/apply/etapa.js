@@ -195,7 +195,7 @@ function criarEtapaCandidatura(deps = {}) {
             cpf: config.apply?.cpf || "",
             empresa: vaga.empresa, cargo: vaga.titulo, pesquisarSalario,
             aoAnotar: (linha) => avisar(`  [Gupy] ${linha}`), // trilha das transições: título da tela, botão achado, motivo de saída
-            generico: !portal // fora da Gupy, InfoJobs e Indeed (Sólides incluída): a página da vaga é só o anúncio, então o motor clica em "Candidatar-se" antes de procurar campos
+            generico: portal !== "gupy" // fora da Gupy (InfoJobs, Indeed, Sólides e sites de empresa): a página da vaga é só o anúncio, então o motor clica em "Candidatar-se/Candidatar-me" antes de procurar campos
           });
         } catch (erro) {
           // Nunca coloca o texto do erro no log: pode citar o que a página tinha. Só o tipo do problema.
