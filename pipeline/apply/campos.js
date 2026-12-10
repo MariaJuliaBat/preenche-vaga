@@ -98,8 +98,13 @@ function montarDados(perfil, complementares) {
 /** AAAA-MM-DD → DD/MM/AAAA. @param {string} iso */
 const dataBrasileira = (iso) => iso.split("-").reverse().join("/");
 
-/** Valor no formato que o `input` aceita (date pede ISO; texto, DD/MM/AAAA). @param {string} campo @param {string} valor @param {string} tipo */
-function formatarValor(campo, valor, tipo) {
+/** Valor no formato que o `input` aceita (date pede ISO; texto, DD/MM/AAAA). @param {string} campo @param {string} valor @param {string} tipo @param {{ ddi?: boolean }} [opcoes] `ddi`: o campo de telefone tem "+" na frente e pede o código do país */
+function formatarValor(campo, valor, tipo, { ddi = false } = {}) {
+  // Telefone internacional (campo com "+" na frente, que espera o código do país): sem o 55, o "61" do DDD vira o código do país.
+  if (campo === "telefone" && ddi) {
+    const digitos = String(valor).replace(/\D/g, "").replace(/^0+/, "");
+    return /^55\d{10,11}$/.test(digitos) ? digitos : `55${digitos}`;
+  }
   if (campo === "dataNascimento" && /^\d{4}-\d{2}-\d{2}$/.test(valor)) return tipo === "date" ? valor : dataBrasileira(valor);
   return valor;
 }

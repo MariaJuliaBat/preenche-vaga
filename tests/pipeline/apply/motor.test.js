@@ -336,6 +336,7 @@ test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário,
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   const etapa1 = `<h1>Sobre você</h1><form><label for="e">E-mail</label><input id="e" name="about.email" type="email">
     <label for="s">E-mail secundário</label><input id="s" name="about.secondaryEmail" type="email">
+    <div id="cel"><span>+</span><input id="t" name="cel" type="tel" aria-label="Celular"></div>
     <button type="button" id="salvar">Salvar currículo</button><button type="button" id="av">Avançar</button></form>
     <script>document.getElementById("av").addEventListener("click", () => { location.href = "/etapa2"; }); document.getElementById("salvar").addEventListener("click", () => { window.__salvou = true; });</script>`;
   const etapa2 = `<h1>Suas experiências</h1><form><label for="cv">Anexar currículo</label><input id="cv" type="file"><label for="c">Cidade</label><input id="c"></form>`;
@@ -357,6 +358,7 @@ test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário,
     await pagina.goBack();
     assert.strictEqual(await pagina.locator("#e").inputValue(), "ana@exemplo.com");
     assert.strictEqual(await pagina.locator("#s").inputValue(), ""); // e-mail secundário fica vazio
+    assert.strictEqual(await pagina.locator("#t").inputValue(), "5511999990000"); // celular com "+" na frente: código do país 55 + DDD + número
     assert.strictEqual(await pagina.evaluate(() => window.__salvou), undefined); // "Salvar currículo" nunca é clicado
   } finally { await navegador.close(); }
 });
