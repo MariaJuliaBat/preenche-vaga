@@ -25,6 +25,13 @@ test("A8: o Sinônimo específico vence o genérico", () => {
   assert.strictEqual(reconhecerCampo(["Estado"]), "estado");
 });
 
+test("e-mail secundário é reconhecido como outro dado (sem valor) e nunca recebe o e-mail principal", () => {
+  assert.strictEqual(reconhecerCampo(["E-mail secundário", "about.secondaryEmail"]), "emailSecundario");
+  assert.strictEqual(reconhecerCampo(["", "about.secondaryEmail"]), "emailSecundario");
+  assert.strictEqual(reconhecerCampo(["E-mail alternativo"]), "emailSecundario");
+  assert.strictEqual(reconhecerCampo(["E-mail", "about.email"]), "email"); // o principal continua igual
+});
+
 test("A8: identificação segue label, name, id, placeholder", () => {
   assert.strictEqual(reconhecerCampo(["E-mail", "nome_do_usuario"]), "email"); // label vence name
   assert.strictEqual(reconhecerCampo(["", "dataNascimento", "x"]), "dataNascimento"); // camelCase

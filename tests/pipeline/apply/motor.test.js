@@ -332,6 +332,35 @@ test("Sólides: clica em 'Candidatura completa' (ícone colado no texto) e nunca
   });
 });
 
+test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário, clica em Avançar e preenche a 2ª etapa com o currículo; AUTO_SUBMIT=false não envia", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const etapa1 = `<h1>Sobre você</h1><form><label for="e">E-mail</label><input id="e" name="about.email" type="email">
+    <label for="s">E-mail secundário</label><input id="s" name="about.secondaryEmail" type="email">
+    <button type="button" id="salvar">Salvar currículo</button><button type="button" id="av">Avançar</button></form>
+    <script>document.getElementById("av").addEventListener("click", () => { location.href = "/etapa2"; }); document.getElementById("salvar").addEventListener("click", () => { window.__salvou = true; });</script>`;
+  const etapa2 = `<h1>Suas experiências</h1><form><label for="cv">Anexar currículo</label><input id="cv" type="file"><label for="c">Cidade</label><input id="c"></form>`;
+  const { chromium } = require("playwright-core");
+  let navegador;
+  for (const channel of ["chrome", "msedge"]) { try { navegador = await chromium.launch({ channel }); break; } catch { /* próximo */ } }
+  try {
+    const pagina = await navegador.newPage();
+    const servir = (corpo) => (rota) => rota.fulfill({ contentType: "text/html; charset=utf-8", body: corpo });
+    await pagina.route("https://perfil.vagas.solides.com.br/curriculo", servir(etapa1));
+    await pagina.route("https://perfil.vagas.solides.com.br/etapa2", servir(etapa2));
+    await pagina.goto("https://perfil.vagas.solides.com.br/curriculo");
+    const opcoes = OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true, dominiosPermitidos: ["vagas.solides.com.br"], esperaTransicaoMs: 3000 });
+    const r = await candidatarNaPagina(pagina, opcoes);
+    assert.strictEqual(r.motivos[0].motivo, "envio desligado (AUTO_SUBMIT=false)");
+    assert.ok(pagina.url().endsWith("/etapa2")); // avançou
+    assert.strictEqual(await pagina.locator("#cv").evaluate((el) => el.files[0]?.name), path.basename(opcoes.cvPath)); // 2ª etapa: currículo anexado
+    assert.strictEqual(await pagina.locator("#c").inputValue(), "Brasília");
+    await pagina.goBack();
+    assert.strictEqual(await pagina.locator("#e").inputValue(), "ana@exemplo.com");
+    assert.strictEqual(await pagina.locator("#s").inputValue(), ""); // e-mail secundário fica vazio
+    assert.strictEqual(await pagina.evaluate(() => window.__salvou), undefined); // "Salvar currículo" nunca é clicado
+  } finally { await navegador.close(); }
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {

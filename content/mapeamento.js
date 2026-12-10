@@ -54,6 +54,7 @@ globalThis.MAPEAMENTO_CAMPOS = [
     campo: "nome",
     palavras: ["nome", "name", "full name"]
   },
+  { campo: "emailSecundario", palavras: ["email secundario", "e-mail secundario", "secondary email", "secondaryemail", "email alternativo", "e-mail alternativo", "alternate email", "email adicional", "e-mail adicional", "segundo email", "segundo e-mail"] }, // sem dado: o e-mail principal nunca vai no secundário
   {
     campo: "email",
     palavras: ["email", "e-mail", "correio eletronico"]

@@ -439,6 +439,8 @@ async function passarPelaTelaDeContinuacao(page, { email = "", cpf = "", esperaM
 }
 
 const MAX_ETAPAS_INTERMEDIARIAS = 4;
+/** Etapas do cadastro de currículo da Sólides (perfil.vagas.solides.com.br): "Avançar" só troca de etapa, nunca envia a candidatura. @param {string} url */
+const ehPerfilDaSolides = (url) => { try { return new URL(url).hostname.toLowerCase() === "perfil.vagas.solides.com.br"; } catch { return false; } };
 const MOTIVO_DE_REVISAO = "preenchi as perguntas da empresa: confira e clique em Salvar e continuar (a Gupy não deixa editar depois)";
 
 /** Retrato barato da página para saber se algo mudou depois de um clique: URL + tamanho e começo do texto. @param {any} page */
@@ -622,7 +624,7 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
     }
 
     if (dryRun) return { resultado: "simulada", motivos: [], preenchidos, recibo: await foto("simulada"), protocolo: null }; // A27: dry-run vence
-    if (portal === "gupy") {
+    if (portal === "gupy" || ehPerfilDaSolides(page.url())) {
       const passo = await avancarEtapaDaGupy(page, { avancos, temCampoEditavel: coleta.campos.some((/** @type {any} */ c) => c.aparece), anotar, esperaMs: esperaTransicaoMs, esperaBotaoMs: esperaContinuarMs });
       if (passo === "avancou") {
         avancos += 1;
