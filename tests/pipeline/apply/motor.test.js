@@ -300,6 +300,24 @@ test("InfoJobs: a busca do topo (cargo e cidade) nunca é preenchida; clica em C
   });
 });
 
+test("genérico: o clique em Candidatar-se navega devagar (a página antiga some no meio) e o motor espera em vez de falhar com 'página não abriu'", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  // Depois do clique a página é trocada (document.open/write) com atraso: o contexto antigo é destruído enquanto o motor coleta.
+  const html = `<main><button type="button" id="b">Candidatar-me</button></main>
+    <script>document.getElementById("b").addEventListener("click", () => setTimeout(() => { location.href = "/vaga/2"; }, 700));</script>`;
+  const { chromium } = require("playwright-core");
+  let navegador;
+  for (const channel of ["chrome", "msedge"]) { try { navegador = await chromium.launch({ channel }); break; } catch { /* próximo */ } }
+  try {
+    const pagina = await navegador.newPage();
+    await pagina.route("https://vaga.exemplo.com/vaga/1", (rota) => rota.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
+    await pagina.route("https://vaga.exemplo.com/vaga/2", (rota) => setTimeout(() => rota.fulfill({ contentType: "text/html; charset=utf-8", body: `<form><label for="n">Nome completo</label><input id="n"></form>` }), 800));
+    await pagina.goto("https://vaga.exemplo.com/vaga/1");
+    await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true }));
+    assert.strictEqual(await pagina.locator("#n").inputValue(), "Ana Souza");
+  } finally { await navegador.close(); }
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {

@@ -198,6 +198,8 @@ function criarEtapaCandidatura(deps = {}) {
             generico: portal !== "gupy" // fora da Gupy (InfoJobs, Indeed, Sólides e sites de empresa): a página da vaga é só o anúncio, então o motor clica em "Candidatar-se/Candidatar-me" antes de procurar campos
           });
         } catch (erro) {
+          // O texto do erro só aparece no terminal (primeira linha, cortada): pode citar a página, então nunca vai para o log nem para a planilha.
+          if (!(erro instanceof Error && /^login necessário/.test(erro.message))) avisar(`  [erro] "${vaga.titulo}": ${String(erro instanceof Error ? erro.message : erro).split("\n")[0].slice(0, 160)}`);
           // Nunca coloca o texto do erro no log: pode citar o que a página tinha. Só o tipo do problema.
           r = { resultado: "pendencia", motivos: [{ motivo: erro instanceof Error && /^login necessário/.test(erro.message) ? "login necessário" : erro instanceof Error && /timeout|net::|navigation/i.test(erro.message) ? "página não abriu" : "erro ao preencher a página" }], preenchidos: 0, recibo: null, protocolo: null };
         }
