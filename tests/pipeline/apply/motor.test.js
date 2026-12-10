@@ -318,6 +318,20 @@ test("genérico: o clique em Candidatar-se navega devagar (a página antiga some
   } finally { await navegador.close(); }
 });
 
+test("Sólides: clica em 'Candidatura completa' (ícone colado no texto) e nunca em 'Candidatura rápida'", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<main><button type="button" id="rapida"><span class="material-icons">rocket_launch</span>Candidatura rápida</button>
+    <button type="button" id="completa"><span class="material-icons">edit_document</span>Candidatura completa</button>
+    <div id="form" hidden><label for="n">Nome completo</label><input id="n"></div></main>
+    <script>document.getElementById("completa").addEventListener("click", () => { document.getElementById("form").hidden = false; });
+    document.getElementById("rapida").addEventListener("click", () => { window.__rapida = true; });</script>`;
+  await comPagina(html, async (pagina) => {
+    await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true }));
+    assert.strictEqual(await pagina.locator("#n").inputValue(), "Ana Souza");
+    assert.strictEqual(await pagina.evaluate(() => window.__rapida), undefined);
+  });
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {

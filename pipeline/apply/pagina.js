@@ -166,12 +166,14 @@ function coletar() {
 function marcarBotaoDeInicio() {
   const limpar = (/** @type {string | null | undefined} */ t) => String(t || "").replace(/\s+/g, " ").trim();
   const sem = (/** @type {string} */ t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const INICIO = /^(candidatar[- ]?(se|me)|candidate[- ]?se|quero (me )?candidatar|me candidatar|inscrever[- ]?se|inscreva[- ]?se|quero me inscrever|apply( now| for this (job|position|role))?|easy apply|enviar (o |meu )?curriculo)\b/;
-  const NEGADO = /voltar|cancelar|salvar|compartilhar|share|alerta/;
+  const INICIO = /^(candidatar[- ]?(se|me)|candidatura completa|candidate[- ]?se|quero (me )?candidatar|me candidatar|inscrever[- ]?se|inscreva[- ]?se|quero me inscrever|apply( now| for this (job|position|role))?|easy apply|enviar (o |meu )?curriculo)\b/;
+  // "Candidatura rápida/simplificada" costuma enviar o perfil na hora, sem revisão: nunca é escolhida (a "completa" abre o formulário).
+  const NEGADO = /voltar|cancelar|salvar|compartilhar|share|alerta|rapida|simplificada/;
   for (const el of /** @type {NodeListOf<any>} */ (document.querySelectorAll('a[href], button, [role="button"], input[type="button"]'))) {
     if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden" || el.disabled) continue;
     if (String(el.type || "").toLowerCase() === "submit" && el.form) continue; // submit DENTRO de um formulário pode enviar; botão solto do anúncio não
-    const texto = limpar(el.tagName === "INPUT" ? el.value : el.textContent);
+    // Ícone de fonte colado no texto ("edit_documentCandidatura completa"): tira o nome do ícone, que vem em minúsculas com "_" antes da primeira maiúscula.
+    const texto = limpar(el.tagName === "INPUT" ? el.value : el.textContent).replace(/^[a-z]+(?:_[a-z]+)*(?=[A-Z])/, "");
     const t = sem(texto);
     if (!t || t.length > 40 || NEGADO.test(t) || !INICIO.test(t)) continue;
     el.removeAttribute("target"); // abre na mesma aba: a aba que o Pipeline acompanha
