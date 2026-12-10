@@ -40,6 +40,7 @@ candidaturas, e só com `AUTO_SUBMIT=true` fora do `--dry-run`. Specs: docs/spec
 
 ## Comandos
 - `npm run pipeline -- --help` — CLI do pipeline (`--only-radar`, `--only-cv`, `--only-apply`, `--dry-run`)
+- `npm run pipeline -- --only-apply --por-site` — uma vaga de cada site (Gupy, InfoJobs, LinkedIn, Sólides); na Sólides o motor também preenche o cadastro de currículo (resumo, experiências, formação, endereço pelo CEP em `secrets/dados-complementares.json`: `cep`, `numero`, `complemento`) e nunca clica em "Salvar currículo"/"Salvar e revisar"
 - `npm run pipeline -- --login` — abre o Brave com uma aba por plataforma (Gupy, InfoJobs, LinkedIn, Sólides) para você entrar à mão; espera ENTER ou o fechamento da janela. A sessão fica em `.brave-profile/` (fora do Git) e é a mesma do `--only-apply`
 - `npm run dashboard` — Dashboard em http://127.0.0.1:4173
 - `npm test`, `npm run lint`, `npm run typecheck`; porte ADK: `cd agente-adk && npm test`

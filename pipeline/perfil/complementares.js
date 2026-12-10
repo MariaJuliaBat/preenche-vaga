@@ -13,7 +13,11 @@ const ComplementaresSchema = z.object({
   disponibilidadeInicio: texto,
   horarioDisponivel: texto,
   modalidadePreferida: texto,
-  pretensaoSalarial: texto
+  pretensaoSalarial: texto,
+  // Endereço (cadastro de currículo da Sólides): o CEP completa estado, cidade, bairro e rua.
+  cep: z.string().regex(/^\d{5}-?\d{3}$/, "CEP no formato 00000-000").optional(),
+  numero: texto,
+  complemento: texto
 }).strict();
 
 /**
