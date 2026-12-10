@@ -545,6 +545,25 @@ test("--por-site: abre uma vaga de cada site; já inscrita não segura o site e 
   assert.deepStrictEqual(visitadas, ["https://x.gupy.io/jobs/1", "https://x.gupy.io/jobs/2", "https://www.infojobs.com.br/vaga-a__1.aspx", "https://vagas.solides.com.br/vaga/5"]);
 });
 
+test("página que não abre: tenta de novo uma vez, vira 'página não abriu' e a aba em branco (about:blank) não fica aberta", async () => {
+  const cenario = montar({ linhas: [LINHA(1, "Dev Gupy", "https://x.gupy.io/jobs/1")] });
+  cenario.config.apply.headless = false;
+  cenario.config.apply.limite = 1;
+  let gotos = 0;
+  const pagina = { fechada: false, url: () => "about:blank", async goto() { gotos += 1; throw new Error("net::ERR_CONNECTION_RESET"); }, async waitForLoadState() {}, async close() { this.fechada = true; } };
+  const contexto = new EventEmitter();
+  contexto.pages = () => (pagina.fechada ? [] : [pagina]);
+  contexto.newPage = async () => pagina;
+  contexto.close = async () => { contexto.emit("close"); };
+  const d = cenario.deps(async () => { throw new Error("não devia chegar aqui"); });
+  d.abrir = async () => contexto;
+  const r = resultadoVazio();
+  await criarEtapaCandidatura({ ...d, lerTexto: async () => TEXTO_A })({ config: cenario.config, resultado: r, logs, saida: () => {} });
+  assert.strictEqual(gotos, 2);
+  assert.strictEqual(r.candidaturas[0].motivos[0], "página não abriu");
+  assert.strictEqual(pagina.fechada, true); // não sobra aba em branco esperando revisão
+});
+
 test("mesma vaga com outro link (Gupy e LinkedIn): se uma já foi candidatada, a outra não volta para a fila", async () => {
   const cenario = montar({ linhas: [LINHA(1, "Estágio em Infraestrutura de TI", "https://x.gupy.io/job/1", "Candidatura enviada"), LINHA(2, "Estágio em Infraestrutura de TI", "https://br.linkedin.com/jobs/view/abc"), LINHA(3, "Dev Outra", "https://x.gupy.io/job/3")] });
   assert.deepStrictEqual((await lerVagasParaCandidatar(cenario.cliente, "ID")).map((v) => v.titulo), ["Dev Outra"]);

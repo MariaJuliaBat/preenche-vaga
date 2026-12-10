@@ -46,7 +46,9 @@ function planejar(coleta, { dados, temCv }) {
   /** @type {string[]} */ const emAberto = [];
   /** @type {{ pergunta: string, resposta: string | null, acao?: any }[]} */ const resumo = [];
   /** @type {Map<string, any[]>} */ const grupos = new Map();
-  const arquivos = coleta.campos.filter((/** @type {any} */ c) => c.tipo === "file");
+  // Campo de foto (só imagem) nunca recebe o PDF do currículo: fora da conta dos campos de arquivo.
+  const soImagem = (/** @type {any} */ c) => /image\//i.test(c.accept || "") && !/pdf|doc/i.test(c.accept || "");
+  const arquivos = coleta.campos.filter((/** @type {any} */ c) => c.tipo === "file" && !soImagem(c));
   let cvAnexado = false;
   // Telefone dividido: existe uma caixa curta (DDD) além da do número.
   const temDdd = coleta.campos.some((/** @type {any} */ c) => c.maxLength > 0 && c.maxLength <= 3 && reconhecerCampo([...c.textos, c.pergunta]) === "telefone");
@@ -56,7 +58,8 @@ function planejar(coleta, { dados, temCv }) {
     if (c.tipo === "radio") {
       grupos.set(c.grupo, [...(grupos.get(c.grupo) || []), c]);
     } else if (c.tipo === "file") {
-      const ehCv = ehCampoDeCv(c.textos) || arquivos.length === 1;
+      if (soImagem(c)) continue; // foto
+      const ehCv = ehCampoDeCv(c.textos) || /pdf|doc/i.test(c.accept || "") || arquivos.length === 1;
       if (ehCv && !cvAnexado) {
         if (temCv) { acoes.push({ tipo: "anexar", idx: c.idx }); cvAnexado = true; } else pendencia("CV não encontrado", nomeDoCampo(c.textos));
       } else if (c.obrigatorio) pendencia("anexo obrigatório sem arquivo", nomeDoCampo(c.textos));
@@ -85,7 +88,7 @@ function planejar(coleta, { dados, temCv }) {
         else if (c.obrigatorio) pendencia("opção sem correspondência única", nomeDoCampo([c.pergunta, ...c.textos]));
         continue;
       }
-      const campo = reconhecerCampo(c.textos);
+      const campo = reconhecerCampo([...c.textos, c.pergunta]);
       const dado = campo ? dados[campo] : undefined;
       const escolhida = dado ? escolherOpcao(c.opcoes, dado) : null;
       if (escolhida !== null) { acoes.push({ tipo: "selecionar", idx: c.idx, opcao: escolhida }); if (!CAMPOS_SIGILOSOS.has(String(campo))) resumo.push({ pergunta: nomeDoCampo([c.pergunta, ...c.textos]), resposta: c.opcoes[escolhida]?.texto || null }); }
@@ -542,10 +545,10 @@ function bloqueioDaPagina(coleta) {
  * o formulário é preenchido, mas NUNCA enviado (A20 vale para o envio).
  * @param {any} page
  * `portal: "gupy"`: antes de coletar, fecha o banner de cookies e clica no CTA "Candidatar-se" (abrirCandidaturaDaGupy).
- * @param {{ dados: Record<string, string>, cvPath: string | null, enviar: boolean, dryRun: boolean, recibo: { pasta: string, base: string }, dominiosPermitidos: string[], generico?: boolean, perfil?: any, portal?: string | null, esperaDoCtaMs?: number, esperaTransicaoMs?: number, esperaContinuarMs?: number, cpf?: string, empresa?: string, cargo?: string, pesquisarSalario?: (vaga: { empresa: string, cargo: string }) => Promise<{ valor: number, fonte: string, detalhe: string } | null>, aoAnotar?: (linha: string) => void }} opcoes
+ * @param {{ dados: Record<string, string>, cvPath: string | null, enviar: boolean, dryRun: boolean, recibo: { pasta: string, base: string }, dominiosPermitidos: string[], generico?: boolean, perfil?: any, aguardarPessoaMs?: number, portal?: string | null, esperaDoCtaMs?: number, esperaTransicaoMs?: number, esperaContinuarMs?: number, cpf?: string, empresa?: string, cargo?: string, pesquisarSalario?: (vaga: { empresa: string, cargo: string }) => Promise<{ valor: number, fonte: string, detalhe: string } | null>, aoAnotar?: (linha: string) => void }} opcoes
  * @returns {Promise<ResultadoDaPagina>}
  */
-async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo, dominiosPermitidos, generico = false, perfil = null, portal = null, esperaDoCtaMs, esperaTransicaoMs, esperaContinuarMs, cpf = "", empresa = "", cargo = "", pesquisarSalario, aoAnotar }) {
+async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo, dominiosPermitidos, generico = false, perfil = null, aguardarPessoaMs = 0, portal = null, esperaDoCtaMs, esperaTransicaoMs, esperaContinuarMs, cpf = "", empresa = "", cargo = "", pesquisarSalario, aoAnotar }) {
   let preenchidos = 0;
   /** @type {string[]} */ const trilha = [];
   const anotar = (/** @type {string} */ linha) => { trilha.push(linha); aoAnotar?.(linha); };
@@ -631,7 +634,17 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
       const extra = await preencherPerfilDaSolides(page, { perfil, dados, anotar, pesquisarSalario, empresa, cargo });
       preenchidos += extra.feitos;
       feito.motivos.push(...extra.motivos);
-      const semNivel = habilidadesSemNivel(coleta);
+      let semNivel = habilidadesSemNivel(coleta);
+      if (semNivel.length > 0 && aguardarPessoaMs > 0) {
+        // O cadastro da Sólides só guarda o que foi digitado quando alguém salva: parar aqui perderia o que já foi preenchido. Espera a pessoa marcar.
+        anotar(`Sólides: marque na janela o nível de ${semNivel.length} habilidade(s) (espero até ${Math.round(aguardarPessoaMs / 60000)} min e continuo sozinho).`);
+        const fim = Date.now() + aguardarPessoaMs;
+        while (semNivel.length > 0 && Date.now() < fim) {
+          await page.waitForTimeout(2000);
+          coleta = await avaliar(page, coletar);
+          semNivel = habilidadesSemNivel(coleta);
+        }
+      }
       if (semNivel.length > 0) feito.motivos.push({ motivo: "nível de habilidade pedido pela vaga (eliminatório): defina você", campo: semNivel.slice(0, 12).join(", ") });
     }
     // Tela irreversível (aviso de edição bloqueada): o que ficou preenchido e o que ficou em aberto vão para o terminal, para revisão rápida.
