@@ -282,6 +282,24 @@ for (const rotulo of ["Candidatar-se", "Inscrever-se", "Apply", "Enviar currícu
   });
 }
 
+test("InfoJobs: a busca do topo (cargo e cidade) nunca é preenchida; clica em CANDIDATAR-ME (o primeiro, o da vaga) e preenche só o formulário", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<header><form action="/busca"><input name="keywordsCombo" placeholder="Cargo ou palavra-chave"><input name="city" placeholder="Cidade"></form></header>
+    <main><h1>Dev Exemplo</h1><button id="principal" data-abre>CANDIDATAR-ME</button>
+    <div id="form" hidden><form><label for="n">Nome completo</label><input id="n"><label for="e">E-mail</label><input id="e" type="email"></form></div></main>
+    <section><h2>Outras vagas similares</h2><button id="outra">Candidatar-me</button></section>
+    <script>document.getElementById("principal").addEventListener("click", () => { document.getElementById("form").hidden = false; });
+    document.getElementById("outra").addEventListener("click", () => { window.__outra = true; });</script>`;
+  await comPagina(html, async (pagina) => {
+    await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true }));
+    assert.strictEqual(await pagina.locator('[name="keywordsCombo"]').inputValue(), "");
+    assert.strictEqual(await pagina.locator('[name="city"]').inputValue(), "");
+    assert.strictEqual(await pagina.locator("#n").inputValue(), "Ana Souza");
+    assert.strictEqual(await pagina.locator("#e").inputValue(), "ana@exemplo.com");
+    assert.strictEqual(await pagina.evaluate(() => window.__outra), undefined); // não clicou no Candidatar-me de outra vaga
+  });
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {

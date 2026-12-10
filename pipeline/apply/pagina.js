@@ -71,6 +71,8 @@ function coletar() {
   for (const el of /** @type {NodeListOf<any>} */ (document.querySelectorAll("input, textarea, select"))) {
     const tipo = el.tagName === "INPUT" ? String(el.type || "text").toLowerCase() : el.tagName.toLowerCase();
     if (["hidden", "submit", "reset", "button", "image", "password"].includes(tipo)) continue;
+    // Busca e navegação do próprio site (caixa "cargo" e "cidade" do topo do InfoJobs, por exemplo) nunca são campos da candidatura.
+    if (tipo === "search" || el.closest('[role="search"], header, nav, form[action*="search" i], form[action*="busca" i]') || /^(q|s|search\w*|keywords?\w*|busca\w*)$/i.test(String(el.getAttribute("name") || el.id || ""))) continue;
     // Radio/checkbox com o input escondido atrás de um rótulo clicável (visual customizado) também conta; o clique vai no rótulo.
     const escondidoComRotulo = (tipo === "radio" || tipo === "checkbox") && !visivel(el) && rotuloVisivel(el);
     if (el.disabled || el.readOnly || (!visivel(el) && tipo !== "file" && !escondidoComRotulo)) continue; // input de arquivo escondido atrás de um botão estilizado também recebe o PDF
@@ -164,11 +166,11 @@ function coletar() {
 function marcarBotaoDeInicio() {
   const limpar = (/** @type {string | null | undefined} */ t) => String(t || "").replace(/\s+/g, " ").trim();
   const sem = (/** @type {string} */ t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const INICIO = /^(candidatar[- ]?se|candidate[- ]?se|quero (me )?candidatar|me candidatar|inscrever[- ]?se|inscreva[- ]?se|quero me inscrever|apply( now| for this (job|position|role))?|easy apply|enviar (o |meu )?curriculo)\b/;
+  const INICIO = /^(candidatar[- ]?(se|me)|candidate[- ]?se|quero (me )?candidatar|me candidatar|inscrever[- ]?se|inscreva[- ]?se|quero me inscrever|apply( now| for this (job|position|role))?|easy apply|enviar (o |meu )?curriculo)\b/;
   const NEGADO = /voltar|cancelar|salvar|compartilhar|share|alerta/;
   for (const el of /** @type {NodeListOf<any>} */ (document.querySelectorAll('a[href], button, [role="button"], input[type="button"]'))) {
     if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden" || el.disabled) continue;
-    if (String(el.type || "").toLowerCase() === "submit") continue;
+    if (String(el.type || "").toLowerCase() === "submit" && el.form) continue; // submit DENTRO de um formulário pode enviar; botão solto do anúncio não
     const texto = limpar(el.tagName === "INPUT" ? el.value : el.textContent);
     const t = sem(texto);
     if (!t || t.length > 40 || NEGADO.test(t) || !INICIO.test(t)) continue;
