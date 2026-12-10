@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { coletar, camposInvalidos, marcarBotaoDeInicio, marcarBotaoDeCookies, marcarCtaDaGupy, sondarTransicao, marcarContinuar, marcarCamposDoModal, camposFaltantes, marcarOpcaoPreferida, marcarSalvarEContinuar, lerErrosDaEtapa, tituloDaTela, descreverTela } = require("./pagina");
 const { ehTelaDeLogin } = require("./login");
+const { preencherPerfilDaSolides } = require("./solides");
 const { reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, formatarValor, limpar } = require("./campos");
 const { acharInjecao, pedidoSuspeito, falaDeCaptcha, hostPermitido, vagaEncerrada, jaInscrita } = require("./travas");
 
@@ -91,6 +92,7 @@ function planejar(coleta, { dados, temCv }) {
       if (c.valorAtual.trim()) continue; // A9: não sobrescreve o que já está lá
       const campo = reconhecerCampo([...c.textos, c.pergunta]); // pergunta por último: label, name, id e placeholder vêm antes
       const dado = campo ? dados[campo] : undefined;
+      if (/pesquis[ae]|interessad/.test(limpar([...c.textos, c.pergunta].join(" ")))) continue; // caixa de busca/filtro ("Pesquise uma habilidade", "cargos de interesse"): nunca é campo do currículo
       if (dado) {
         const valor = formatarValor(/** @type {string} */ (campo), dado, c.tipo, { ddi: Boolean(c.ddi) });
         acoes.push({ tipo: "preencher", idx: c.idx, valor });
@@ -525,10 +527,10 @@ function bloqueioDaPagina(coleta) {
  * o formulário é preenchido, mas NUNCA enviado (A20 vale para o envio).
  * @param {any} page
  * `portal: "gupy"`: antes de coletar, fecha o banner de cookies e clica no CTA "Candidatar-se" (abrirCandidaturaDaGupy).
- * @param {{ dados: Record<string, string>, cvPath: string | null, enviar: boolean, dryRun: boolean, recibo: { pasta: string, base: string }, dominiosPermitidos: string[], generico?: boolean, portal?: string | null, esperaDoCtaMs?: number, esperaTransicaoMs?: number, esperaContinuarMs?: number, cpf?: string, empresa?: string, cargo?: string, pesquisarSalario?: (vaga: { empresa: string, cargo: string }) => Promise<{ valor: number, fonte: string, detalhe: string } | null>, aoAnotar?: (linha: string) => void }} opcoes
+ * @param {{ dados: Record<string, string>, cvPath: string | null, enviar: boolean, dryRun: boolean, recibo: { pasta: string, base: string }, dominiosPermitidos: string[], generico?: boolean, perfil?: any, portal?: string | null, esperaDoCtaMs?: number, esperaTransicaoMs?: number, esperaContinuarMs?: number, cpf?: string, empresa?: string, cargo?: string, pesquisarSalario?: (vaga: { empresa: string, cargo: string }) => Promise<{ valor: number, fonte: string, detalhe: string } | null>, aoAnotar?: (linha: string) => void }} opcoes
  * @returns {Promise<ResultadoDaPagina>}
  */
-async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo, dominiosPermitidos, generico = false, portal = null, esperaDoCtaMs, esperaTransicaoMs, esperaContinuarMs, cpf = "", empresa = "", cargo = "", pesquisarSalario, aoAnotar }) {
+async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo, dominiosPermitidos, generico = false, perfil = null, portal = null, esperaDoCtaMs, esperaTransicaoMs, esperaContinuarMs, cpf = "", empresa = "", cargo = "", pesquisarSalario, aoAnotar }) {
   let preenchidos = 0;
   /** @type {string[]} */ const trilha = [];
   const anotar = (/** @type {string} */ linha) => { trilha.push(linha); aoAnotar?.(linha); };
@@ -605,6 +607,12 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
     const plano = planejar(coleta, { dados: dadosDaEtapa, temCv: Boolean(cvPath) });
     const feito = await aplicar(page, plano.acoes, cvPath);
     preenchidos += feito.feitos;
+    // Cadastro de currículo da Sólides: resumo, experiência, formação, endereço e pretensão (o que o planejador genérico não cobre).
+    if (ehPerfilDaSolides(page.url()) && perfil) {
+      const extra = await preencherPerfilDaSolides(page, { perfil, dados, anotar, pesquisarSalario, empresa, cargo });
+      preenchidos += extra.feitos;
+      feito.motivos.push(...extra.motivos);
+    }
     // Tela irreversível (aviso de edição bloqueada): o que ficou preenchido e o que ficou em aberto vão para o terminal, para revisão rápida.
     const irreversivel = AVISO_DE_EDICAO_BLOQUEADA.test(String(coleta.textoVisivel || ""));
     for (const pergunta of plano.emAberto) anotar(`deixei em aberto (disponibilidade/horário sem regra no perfil): ${pergunta}`);

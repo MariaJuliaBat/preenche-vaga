@@ -199,7 +199,7 @@ function criarEtapaCandidatura(deps = {}) {
             await pagina.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
           }
           r = await candidatar(pagina, {
-            dados,
+            dados, perfil,
             cvPath: cv,
             enviar: config.enviarCandidatura,
             dryRun: config.dryRun,
