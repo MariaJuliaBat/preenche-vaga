@@ -105,6 +105,13 @@ async function preencher(page, name, valor) {
   }
 }
 
+/** Marca um checkbox estilizado (o <input> fica escondido atrás do desenho): clica no próprio elemento e confere. @param {any} page @param {string} name */
+async function marcar(page, name) {
+  const caixa = page.locator(`[name="${name}"]`).first();
+  if (!(await caixa.isChecked())) await caixa.evaluate((/** @type {any} */ el) => el.click());
+  if (!(await caixa.isChecked())) throw new Error("checkbox não marcou");
+}
+
 /** @param {any} page */
 const textoDaPagina = async (page) => sem(await page.locator("body").innerText({ timeout: 3000 }).catch(() => ""));
 
@@ -114,13 +121,19 @@ const textoDaPagina = async (page) => sem(await page.locator("body").innerText({
  * @returns {Promise<boolean>} true se o item foi salvo
  */
 async function adicionarItem(page, abrir, campoDoModal, salvar, preencherModal) {
-  await page.getByText(abrir, { exact: true }).first().click({ timeout: 5000 });
-  await page.locator(`[name="${campoDoModal}"]`).first().waitFor({ state: "visible", timeout: 6000 });
-  await preencherModal(page);
-  await page.getByRole("button", { name: salvar, exact: true }).first().click({ timeout: 5000 });
-  const fechou = await page.locator(`[name="${campoDoModal}"]`).first().waitFor({ state: "detached", timeout: 8000 }).then(() => true).catch(() => false);
-  if (!fechou) await page.getByRole("button", { name: "Cancelar" }).last().click({ timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout?.(600);
+  const campo = page.locator(`[name="${campoDoModal}"]`).first();
+  let fechou = false;
+  try {
+    await page.getByText(abrir, { exact: true }).first().click({ timeout: 5000 });
+    await campo.waitFor({ state: "visible", timeout: 6000 });
+    await preencherModal(page);
+    await page.getByRole("button", { name: salvar, exact: true }).first().click({ timeout: 5000 });
+    fechou = await campo.waitFor({ state: "detached", timeout: 8000 }).then(() => true).catch(() => false);
+  } finally {
+    // Qualquer falha (campo recusado, checkbox, botão) deixa a página limpa: um modal aberto bloquearia os próximos itens.
+    if (!fechou && await campo.count().catch(() => 0)) await page.getByRole("button", { name: "Cancelar" }).last().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout?.(600);
+  }
   return fechou;
 }
 
@@ -144,7 +157,7 @@ async function etapaDeExperiencias(page, { perfil, anotar }) {
       await preencher(p, "experiences.professionalAdd.occupation", x.cargo);
       await preencher(p, "experiences.professionalAdd.company", x.empresa);
       await preencher(p, "experiences.professionalAdd.startDate", x.inicio);
-      if (x.atual) await p.locator('[name="experiences.professionalAdd.current"]').first().check({ force: true, timeout: 3000 });
+      if (x.atual) await marcar(p, "experiences.professionalAdd.current");
       else if (x.fim) await preencher(p, "experiences.professionalAdd.endDate", x.fim);
       if (x.descricao) await preencher(p, "experiences.professionalAdd.description", x.descricao);
     }).catch(() => false);

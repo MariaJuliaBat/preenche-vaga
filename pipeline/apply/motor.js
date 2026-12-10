@@ -7,7 +7,7 @@ const path = require("node:path");
 const { coletar, camposInvalidos, marcarBotaoDeInicio, marcarBotaoDeCookies, marcarCtaDaGupy, sondarTransicao, marcarContinuar, marcarCamposDoModal, camposFaltantes, marcarOpcaoPreferida, marcarSalvarEContinuar, lerErrosDaEtapa, tituloDaTela, descreverTela } = require("./pagina");
 const { ehTelaDeLogin } = require("./login");
 const { preencherPerfilDaSolides } = require("./solides");
-const { reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, formatarValor, limpar } = require("./campos");
+const { valorParcial, reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, formatarValor, limpar } = require("./campos");
 const { acharInjecao, pedidoSuspeito, falaDeCaptcha, hostPermitido, vagaEncerrada, jaInscrita } = require("./travas");
 
 /**
@@ -48,6 +48,8 @@ function planejar(coleta, { dados, temCv }) {
   /** @type {Map<string, any[]>} */ const grupos = new Map();
   const arquivos = coleta.campos.filter((/** @type {any} */ c) => c.tipo === "file");
   let cvAnexado = false;
+  // Telefone dividido: existe uma caixa curta (DDD) além da do número.
+  const temDdd = coleta.campos.some((/** @type {any} */ c) => c.maxLength > 0 && c.maxLength <= 3 && reconhecerCampo([...c.textos, c.pergunta]) === "telefone");
 
   for (const c of coleta.campos) {
     if (!["radio", "file", "checkbox"].includes(c.tipo) && !c.valorAtual?.trim() && semRegraDeDisponibilidade([c.pergunta, ...c.textos], dados)) { emAberto.push(nomeDoCampo([c.pergunta, ...c.textos])); continue; }
@@ -94,7 +96,13 @@ function planejar(coleta, { dados, temCv }) {
       const dado = campo ? dados[campo] : undefined;
       if (/pesquis[ae]|interessad/.test(limpar([...c.textos, c.pergunta].join(" ")))) continue; // caixa de busca/filtro ("Pesquise uma habilidade", "cargos de interesse"): nunca é campo do currículo
       if (dado) {
-        const valor = formatarValor(/** @type {string} */ (campo), dado, c.tipo, { ddi: Boolean(c.ddi) });
+        const parcial = valorParcial(campo, dado, { maxLength: c.maxLength, textos: [...c.textos, c.pergunta], temDdd });
+        const valor = parcial !== undefined ? parcial : formatarValor(/** @type {string} */ (campo), dado, c.tipo, { ddi: Boolean(c.ddi) });
+        // Nunca digita um valor que não cabe no campo (ficaria cortado, como "(6" no DDD): sem pedaço certo, deixa em aberto.
+        if (valor === null || (c.maxLength > 0 && String(valor).length > c.maxLength)) {
+          if (c.obrigatorio) pendencia("campo dividido sem regra", nomeDoCampo(c.textos));
+          continue;
+        }
         acoes.push({ tipo: "preencher", idx: c.idx, valor });
         if (!CAMPOS_SIGILOSOS.has(String(campo))) resumo.push({ pergunta: nomeDoCampo([c.pergunta, ...c.textos]), resposta: String(valor) });
       }
@@ -230,6 +238,11 @@ async function avaliar(page, fn, arg) {
 
 /** Clica no botão que abre a candidatura (nunca em botão submit) e espera a página assentar (inclusive navegação que começa depois do clique). @param {any} page */
 async function abrirInicioDaCandidatura(page) {
+  // Banner de cookies (site da empresa, em inglês ou português) cobre o botão: aceita antes de procurar "Candidatar-se"/"Apply".
+  if (await page.evaluate(marcarBotaoDeCookies).catch(() => false)) {
+    await page.locator('[data-pv-cookie="1"]').first().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout?.(500);
+  }
   const achou = await avaliar(page, marcarBotaoDeInicio);
   if (!achou) return false;
   const urlAntes = page.url();

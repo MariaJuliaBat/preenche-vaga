@@ -95,6 +95,34 @@ function montarDados(perfil, complementares) {
   return Object.fromEntries(Object.entries(bruto).filter(([, v]) => typeof v === "string" && v.trim() !== ""));
 }
 
+/** @param {string} t */
+const token = (t) => limpar(t).split(/[^a-z0-9]+/).filter(Boolean);
+
+/**
+ * Campo que guarda só um PEDAÇO do dado (DDD separado do número, dia/mês/ano em três caixas), reconhecido pelo maxlength e pelos nomes.
+ * Devolve o pedaço, `null` se é um pedaço mas não dá para saber qual (não digita nada) ou `undefined` se não é campo parcial.
+ * @param {string | null} campo @param {string} valor @param {{ maxLength?: number, textos?: string[], temDdd?: boolean }} ctx
+ * @returns {string | null | undefined}
+ */
+function valorParcial(campo, valor, { maxLength = 0, textos = [], temDdd = false } = {}) {
+  if (!maxLength) return undefined;
+  const digitos = String(valor).replace(/\D/g, "");
+  if (campo === "telefone" && temDdd) {
+    const local = digitos.length > 11 ? digitos.replace(/^0?(55)?/, "") : digitos.replace(/^0+/, "");
+    if (maxLength <= 3) return local.slice(0, 2); // DDD
+    return local.slice(2) || null; // número, sem o DDD
+  }
+  if (campo === "dataNascimento" && maxLength <= 4 && /^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    const [ano, mes, dia] = valor.split("-");
+    const palavras = textos.flatMap(token);
+    if (palavras.some((p) => ["aaaa", "yyyy", "year", "ano"].includes(p))) return ano;
+    if (palavras.some((p) => ["mm", "month", "mes"].includes(p))) return mes;
+    if (palavras.some((p) => ["dd", "day", "dia"].includes(p))) return dia;
+    return null;
+  }
+  return undefined;
+}
+
 /** AAAA-MM-DD → DD/MM/AAAA. @param {string} iso */
 const dataBrasileira = (iso) => iso.split("-").reverse().join("/");
 
@@ -109,4 +137,4 @@ function formatarValor(campo, valor, tipo, { ddi = false } = {}) {
   return valor;
 }
 
-module.exports = { reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, montarDados, formatarValor, limpar };
+module.exports = { valorParcial, reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, montarDados, formatarValor, limpar };

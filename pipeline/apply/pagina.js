@@ -84,6 +84,7 @@ function coletar() {
       ddi: ["tel", "text"].includes(tipo) && /^\+\s*\d{0,3}$/.test(limpar(el.parentElement?.textContent) || limpar(el.previousElementSibling?.textContent)), // "+" colado antes do campo: espera o código do país
       aparece: visivel(el) || escondidoComRotulo, // input de arquivo escondido não prova que o formulário está na tela
       escondido: escondidoComRotulo,
+      maxLength: el.maxLength > 0 ? el.maxLength : 0, // campo que guarda só um pedaço (DDD, dia, mês, ano) tem maxlength curto
       papel: false,
       textos: [...rotulos(el), ...aria(el), el.getAttribute("name") || "", el.id || "", el.getAttribute("placeholder") || ""],
       pergunta: tipo === "radio" || tipo === "checkbox"
@@ -192,7 +193,7 @@ function marcarBotaoDeInicio() {
  */
 function marcarBotaoDeCookies() {
   const sem = (/** @type {string} */ t) => t.replace(/\s+/g, " ").trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const BOTAO = /^(aceitar( todos)?( os| nossos)?( cookies)?|permitir todos( os cookies)?|continuar)$/;
+  const BOTAO = /^(aceitar( todos)?( os| nossos)?( cookies)?|permitir todos( os cookies)?|continuar|accept( all)?( cookies)?|allow all( cookies)?|aceito|concordo|entendi)$/;
   const BANNER = '[id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i], [id*="lgpd" i], [class*="lgpd" i], [aria-label*="cookie" i], [role="dialog"], [role="alertdialog"]';
   for (const el of /** @type {NodeListOf<any>} */ (document.querySelectorAll('button, [role="button"], a'))) {
     if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden" || el.disabled) continue;

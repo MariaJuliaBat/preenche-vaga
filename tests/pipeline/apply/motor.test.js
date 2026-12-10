@@ -363,6 +363,33 @@ test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário,
   } finally { await navegador.close(); }
 });
 
+test("genérico: banner de cookies em inglês cobre o 'Apply for this job'; o motor aceita o banner e depois clica em Apply", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<div id="cookies" class="cookie-banner" style="position:fixed;inset:0;background:#fff;z-index:9">This website uses cookies to ensure you get the best experience.
+      <button type="button" id="ok">Accept all cookies</button><button type="button">Decline all non-necessary cookies</button></div>
+    <main><button type="button" id="apply">Apply for this job</button><div id="form" hidden><label for="n">Nome completo</label><input id="n"></div></main>
+    <script>document.getElementById("ok").onclick = () => { document.getElementById("cookies").remove(); };
+    document.getElementById("apply").onclick = () => { document.getElementById("form").hidden = false; };</script>`;
+  await comPagina(html, async (pagina) => {
+    await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true }));
+    assert.strictEqual(await pagina.locator("#n").inputValue(), "Ana Souza");
+  });
+});
+
+test("InfoJobs: telefone com DDD separado e data de nascimento em três caixas recebem cada pedaço certo (nada cortado)", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<form><label>Telefone <input id="ddd" name="txtPhone1Code" maxlength="2"><input id="tel" name="txtPhone1" maxlength="9"></label>
+    <input id="d" name="txtBirthDay_Day" maxlength="2" placeholder="dd"><input id="m" name="txtBirthDay_Month" maxlength="2" placeholder="mm"><input id="a" name="txtBirthDay_Year" maxlength="4" placeholder="aaaa">
+    <input id="cpf" name="txtCPF" maxlength="14" placeholder="Digite seu CPF"></form>`;
+  await comPagina(html, async (pagina) => {
+    await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true }));
+    const v = (id) => pagina.locator(`#${id}`).inputValue();
+    assert.deepStrictEqual([await v("ddd"), await v("tel")], ["11", "999990000"]);
+    assert.deepStrictEqual([await v("d"), await v("m"), await v("a")], ["31", "01", "2000"]);
+    assert.strictEqual(await v("cpf"), "000.000.000-00");
+  });
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {

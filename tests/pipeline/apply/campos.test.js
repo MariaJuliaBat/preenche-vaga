@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
-const { reconhecerCampo, ehAceite, escolherOpcao, montarDados, formatarValor } = require("../../../pipeline/apply/campos");
+const { valorParcial, reconhecerCampo, ehAceite, escolherOpcao, montarDados, formatarValor } = require("../../../pipeline/apply/campos");
 const { lerComplementares } = require("../../../pipeline/perfil/complementares");
 
 const raiz = path.join(__dirname, "..", "..", "..");
@@ -156,4 +156,19 @@ test("planejar: radios de indicação e vínculo marcam 'Não'; pretensão salar
   assert.deepStrictEqual(acoes.filter((a) => a.tipo === "combobox").map((a) => a.idx), [6]); // só a origem da vaga tem regra
   assert.deepStrictEqual(motivos.map((m) => m.motivo), ["campo obrigatório sem dado"]);
   assert.match(motivos[0].campo, /pretensão salarial/);
+});
+
+test("campos divididos: DDD e número em caixas separadas, dia/mês/ano em três caixas; nunca o valor inteiro numa caixa curta", () => {
+  const tel = "(61) 99911-5240";
+  assert.strictEqual(valorParcial("telefone", tel, { maxLength: 2, temDdd: true }), "61");
+  assert.strictEqual(valorParcial("telefone", tel, { maxLength: 9, temDdd: true }), "999115240");
+  assert.strictEqual(valorParcial("telefone", "+55 (61) 99911-5240", { maxLength: 2, temDdd: true }), "61");
+  assert.strictEqual(valorParcial("telefone", tel, { maxLength: 15, temDdd: false }), undefined); // telefone inteiro: segue o formato normal
+  const nasc = (textos, maxLength) => valorParcial("dataNascimento", "2000-09-19", { maxLength, textos });
+  assert.strictEqual(nasc(["txtBirthDay_Day", "dd"], 2), "19");
+  assert.strictEqual(nasc(["txtBirthDay_Month", "mm"], 2), "09");
+  assert.strictEqual(nasc(["txtBirthDay_Year", "aaaa"], 4), "2000");
+  assert.strictEqual(nasc(["algo"], 2), null); // pedaço sem saber qual: não digita nada
+  assert.strictEqual(valorParcial("dataNascimento", "2000-09-19", { maxLength: 10, textos: ["Data de nascimento"] }), undefined); // campo inteiro
+  assert.strictEqual(valorParcial("cpf", "000.000.000-00", { maxLength: 14 }), undefined);
 });
