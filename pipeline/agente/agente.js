@@ -13,10 +13,14 @@ const PEDIDO_DE_ANALISE = "Agora devolva a Análise de Aderência no formato ped
  * @param {{
  *   cliente: { transmitir: (p: any) => AsyncIterable<any>, gerar: (p: any) => Promise<string> },
  *   ferramentas: ReturnType<typeof import("./ferramentas").criarFerramentas>,
- *   maxPassos?: number
+ *   maxPassos?: number,
+ *   registrar?: (linha: Record<string, unknown>) => void
  * }} deps
  */
-function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO }) {
+function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO, registrar = () => {} }) {
+  // O log nunca derruba o Agente. O resultado vai resumido (o texto inteiro da base pessoal não precisa ficar no arquivo).
+  const gravar = (/** @type {Record<string, unknown>} */ linha) => { try { registrar({ data: new Date().toISOString(), ...linha }); } catch { /* log com defeito não para a execução */ } };
+  const resumir = (/** @type {unknown} */ valor) => { const t = JSON.stringify(valor) ?? ""; return t.length > 300 ? `${t.slice(0, 300)}…` : t; };
   if (!cliente) throw new Error("Agente sem cliente do modelo.");
 
   return {
@@ -24,6 +28,7 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO }) {
      * @param {{ pergunta: string, modo?: "conversa" | "analise", perguntaDoFormulario?: string, onEvento?: (e: any) => void }} args
      */
     async executar({ pergunta, modo = "conversa", perguntaDoFormulario, onEvento = () => {} }) {
+      const inicio = Date.now();
       const emitir = (/** @type {any} */ e) => { try { onEvento(e); } catch { /* quem escuta não derruba o Agente */ } };
       /** @type {string[]} */
       const fontes = [];
@@ -58,7 +63,9 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO }) {
           const respostas = [];
           for (const { name, args } of chamadas) {
             emitir({ tipo: "ferramenta", estado: "inicio", nome: name, args });
+            const t0 = Date.now();
             const r = await ferramentas.executar(name, args); // A4: nunca lança
+            gravar({ tipo: "tool_call", passo: passos, ferramenta: name, args, ok: r.ok, resultado: resumir(r.resultado), duracaoMs: Date.now() - t0 });
             usadas.push(name);
             fontes.push(...r.fontes);
             emitir({ tipo: "ferramenta", estado: "fim", nome: name, ok: r.ok });
@@ -78,6 +85,7 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO }) {
         ok = false;
         emitir({ tipo: "erro", mensagem: erro instanceof Error ? erro.message : "Falha no Agente." });
       }
+      gravar({ tipo: "execucao", modo, ok, passos, ferramentas: [...new Set(usadas)], duracaoMs: Date.now() - inicio });
       emitir({ tipo: "fim", ok, passos, ferramentas: [...new Set(usadas)] });
       return { ok, passos, ferramentas: usadas };
     }
@@ -95,7 +103,13 @@ function criarAgenteDoProjeto({ raiz, pastaSaida, env, cliente, rag }) {
   const { lerVagasLocais, lerPerfilLocal } = require("./fontes");
   const c = cliente || criarClienteGemini({ apiKey: env.GEMINI_API_KEY || "", modelo: env.GEMINI_MODEL || undefined, modeloReserva: env.GEMINI_FALLBACK_MODEL || undefined });
   const r = rag || criarRag({ raiz, pastaSaida, env });
-  return criarAgente({ cliente: c, ferramentas: criarFerramentas({ rag: r, lerVagas: () => lerVagasLocais(pastaSaida), lerPerfil: () => lerPerfilLocal(pastaSaida) }) });
+  const { registrar } = require("../logs");
+  const pastaLogs = require("node:path").join(pastaSaida, "logs");
+  return criarAgente({
+    cliente: c,
+    ferramentas: criarFerramentas({ rag: r, lerVagas: () => lerVagasLocais(pastaSaida), lerPerfil: () => lerPerfilLocal(pastaSaida) }),
+    registrar: (linha) => registrar(pastaLogs, "agente", linha)
+  });
 }
 
 module.exports = { criarAgente, criarAgenteDoProjeto, MAX_PASSOS_PADRAO };
