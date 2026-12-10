@@ -81,6 +81,7 @@ function coletar() {
     campos.push({
       idx: idx++,
       tipo,
+      ddi: ["tel", "text"].includes(tipo) && /^\+\s*\d{0,3}$/.test(limpar(el.parentElement?.textContent) || limpar(el.previousElementSibling?.textContent)), // "+" colado antes do campo: espera o código do país
       aparece: visivel(el) || escondidoComRotulo, // input de arquivo escondido não prova que o formulário está na tela
       escondido: escondidoComRotulo,
       papel: false,

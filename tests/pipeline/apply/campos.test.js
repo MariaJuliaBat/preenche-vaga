@@ -25,6 +25,12 @@ test("A8: o Sinônimo específico vence o genérico", () => {
   assert.strictEqual(reconhecerCampo(["Estado"]), "estado");
 });
 
+test("telefone com '+' na frente (campo internacional) recebe o código do país 55; sem o '+' fica como está", () => {
+  assert.strictEqual(formatarValor("telefone", "(61) 99911-5240", "tel", { ddi: true }), "5561999115240");
+  assert.strictEqual(formatarValor("telefone", "+55 (61) 99911-5240", "tel", { ddi: true }), "5561999115240"); // não duplica o 55
+  assert.strictEqual(formatarValor("telefone", "(61) 99911-5240", "tel"), "(61) 99911-5240");
+});
+
 test("e-mail secundário é reconhecido como outro dado (sem valor) e nunca recebe o e-mail principal", () => {
   assert.strictEqual(reconhecerCampo(["E-mail secundário", "about.secondaryEmail"]), "emailSecundario");
   assert.strictEqual(reconhecerCampo(["", "about.secondaryEmail"]), "emailSecundario");

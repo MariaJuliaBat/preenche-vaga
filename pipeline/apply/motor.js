@@ -92,7 +92,7 @@ function planejar(coleta, { dados, temCv }) {
       const campo = reconhecerCampo([...c.textos, c.pergunta]); // pergunta por último: label, name, id e placeholder vêm antes
       const dado = campo ? dados[campo] : undefined;
       if (dado) {
-        const valor = formatarValor(/** @type {string} */ (campo), dado, c.tipo);
+        const valor = formatarValor(/** @type {string} */ (campo), dado, c.tipo, { ddi: Boolean(c.ddi) });
         acoes.push({ tipo: "preencher", idx: c.idx, valor });
         if (!CAMPOS_SIGILOSOS.has(String(campo))) resumo.push({ pergunta: nomeDoCampo([c.pergunta, ...c.textos]), resposta: String(valor) });
       }
