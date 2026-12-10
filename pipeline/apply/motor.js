@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { coletar, camposInvalidos, marcarBotaoDeInicio, marcarBotaoDeCookies, marcarCtaDaGupy, sondarTransicao, marcarContinuar, marcarCamposDoModal, camposFaltantes, marcarOpcaoPreferida, marcarSalvarEContinuar, lerErrosDaEtapa, tituloDaTela, descreverTela } = require("./pagina");
 const { ehTelaDeLogin } = require("./login");
-const { preencherPerfilDaSolides } = require("./solides");
+const { preencherPerfilDaSolides, habilidadesSemNivel } = require("./solides");
 const { valorParcial, reconhecerCampo, respostaFixa, ehAceite, escolherOpcao, formatarValor, limpar } = require("./campos");
 const { acharInjecao, pedidoSuspeito, falaDeCaptcha, hostPermitido, vagaEncerrada, jaInscrita } = require("./travas");
 
@@ -454,6 +454,8 @@ async function passarPelaTelaDeContinuacao(page, { email = "", cpf = "", esperaM
 }
 
 const MAX_ETAPAS_INTERMEDIARIAS = 4;
+/** @param {string} url */
+const ehLinkedin = (url) => { try { return /(^|\.)linkedin\.com$/.test(new URL(url).hostname.toLowerCase()); } catch { return false; } };
 /** Etapas do cadastro de currículo da Sólides (perfil.vagas.solides.com.br): "Avançar" só troca de etapa, nunca envia a candidatura. @param {string} url */
 const ehPerfilDaSolides = (url) => { try { return new URL(url).hostname.toLowerCase() === "perfil.vagas.solides.com.br"; } catch { return false; } };
 const MOTIVO_DE_REVISAO = "preenchi as perguntas da empresa: confira e clique em Salvar e continuar (a Gupy não deixa editar depois)";
@@ -593,10 +595,14 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
   let bloqueio = bloqueioDaPagina(coleta);
   if (bloqueio) return parar(bloqueio);
   if (portal === "gupy" && !coleta.campos.some((/** @type {any} */ c) => c.aparece) && !coleta.botoes.some((/** @type {any} */ b) => ETAPA_INTERMEDIARIA.test(b.texto))) return parar([{ motivo: "etapa da candidatura não mapeada: nenhum campo reconhecido na tela" }]);
-  if (generico && !temFormularioDeCandidatura(coleta) && await abrirInicioDaCandidatura(page)) {
+  const abriu = generico && !temFormularioDeCandidatura(coleta) && await abrirInicioDaCandidatura(page);
+  if (abriu) {
     coleta = await avaliar(page, coletar);
     bloqueio = bloqueioDaPagina(coleta);
     if (bloqueio) return parar(bloqueio);
+  } else if (generico && !temFormularioDeCandidatura(coleta) && ehLinkedin(page.url()) && coleta.botoes.some((/** @type {any} */ b) => /candidatura simplificada|easy apply/i.test(limpar(b.texto)))) {
+    // A candidatura simplificada abre um fluxo próprio dentro do LinkedIn, que restringe automação nas contas: o clique é da pessoa.
+    return parar([{ motivo: "LinkedIn: candidatura simplificada é por sua conta (o LinkedIn restringe automação); a aba fica aberta" }]);
   }
 
   // Gupy: "Dados adicionais" e outras etapas intermediárias ("Salvar e continuar", no máximo 4). Qualquer outro portal roda esta volta uma vez só.
@@ -625,6 +631,8 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
       const extra = await preencherPerfilDaSolides(page, { perfil, dados, anotar, pesquisarSalario, empresa, cargo });
       preenchidos += extra.feitos;
       feito.motivos.push(...extra.motivos);
+      const semNivel = habilidadesSemNivel(coleta);
+      if (semNivel.length > 0) feito.motivos.push({ motivo: "nível de habilidade pedido pela vaga (eliminatório): defina você", campo: semNivel.slice(0, 12).join(", ") });
     }
     // Tela irreversível (aviso de edição bloqueada): o que ficou preenchido e o que ficou em aberto vão para o terminal, para revisão rápida.
     const irreversivel = AVISO_DE_EDICAO_BLOQUEADA.test(String(coleta.textoVisivel || ""));

@@ -87,6 +87,25 @@ function formacoesParaSolides(perfil) {
     }));
 }
 
+/**
+ * Habilidades da vaga que pedem um NÍVEL (Nenhum/Básico/Intermediário/Avançado) e ainda estão sem resposta. O Perfil não tem nível por
+ * habilidade e a Sólides trata a resposta como eliminatória: escolher um nível seria inventar um fato, então só a pessoa responde.
+ * @param {any} coleta resultado de coletar() @returns {string[]} nomes das habilidades sem resposta
+ */
+function habilidadesSemNivel(coleta) {
+  /** @type {Map<string, { nome: string, textos: string[], marcado: boolean }>} */ const grupos = new Map();
+  for (const c of coleta.campos || []) {
+    if (c.tipo !== "radio" || !c.aparece) continue;
+    const g = grupos.get(c.grupo) || { nome: String(c.pergunta || "").trim(), textos: [], marcado: false };
+    g.textos.push(sem(c.rotuloProprio));
+    g.marcado = g.marcado || Boolean(c.marcado);
+    grupos.set(c.grupo, g);
+  }
+  return [...grupos.values()]
+    .filter((g) => !g.marcado && g.textos.includes("nenhum") && g.textos.includes("avancado"))
+    .map((g) => g.nome || "(habilidade sem nome)");
+}
+
 /** Valor em reais como a Sólides pede: "R$ 1.500,00". @param {string} texto @returns {string | null} */
 function reais(texto) {
   const n = Number.parseFloat(String(texto).replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
@@ -230,4 +249,4 @@ async function preencherPerfilDaSolides(page, { perfil, dados, anotar = () => {}
   return { feitos: 0, motivos: [] };
 }
 
-module.exports = { preencherPerfilDaSolides, abaDoPerfil, mesAno, lerPeriodo, nivelDaFormacao, montarResumo, experienciasParaSolides, formacoesParaSolides, reais };
+module.exports = { habilidadesSemNivel, preencherPerfilDaSolides, abaDoPerfil, mesAno, lerPeriodo, nivelDaFormacao, montarResumo, experienciasParaSolides, formacoesParaSolides, reais };

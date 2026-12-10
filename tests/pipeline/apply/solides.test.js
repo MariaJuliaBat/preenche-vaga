@@ -1,7 +1,7 @@
 // Cadastro de currículo da Sólides: funções puras e uma página falsa com os mesmos nomes de campo e modais. Só dados fictícios.
 const test = require("node:test");
 const assert = require("node:assert");
-const { mesAno, lerPeriodo, nivelDaFormacao, montarResumo, experienciasParaSolides, formacoesParaSolides, reais, abaDoPerfil, preencherPerfilDaSolides } = require("../../../pipeline/apply/solides");
+const { habilidadesSemNivel, mesAno, lerPeriodo, nivelDaFormacao, montarResumo, experienciasParaSolides, formacoesParaSolides, reais, abaDoPerfil, preencherPerfilDaSolides } = require("../../../pipeline/apply/solides");
 const { navegadorDisponivel } = require("../../../pipeline/curriculo/pdf");
 
 const PERFIL = {
@@ -133,4 +133,12 @@ test("Sólides, aba outras informações: CEP completa a rua, número e pretens�
     assert.deepStrictEqual(r.motivos.map((m) => m.campo?.split(" ")[0]), ["CEP", "Pretensão"]);
     assert.strictEqual(await pagina.locator('[name="other.street"]').inputValue(), "");
   });
+});
+
+test("habilidades com nível (Nenhum…Avançado) sem resposta viram lista para a pessoa; o motor não escolhe nível", () => {
+  const radio = (grupo, pergunta, rotulo, marcado = false) => ({ tipo: "radio", aparece: true, grupo, pergunta, rotuloProprio: rotulo, marcado });
+  const niveis = (grupo, pergunta, marcado = null) => ["Nenhum", "Básico", "Intermediário", "Avançado"].map((r) => radio(grupo, pergunta, r, r === marcado));
+  const coleta = { campos: [...niveis("a", "Python"), ...niveis("b", "Comunicação", "Básico"), ...niveis("c", "Programação"), radio("sim", "Possui deficiência?", "Sim"), radio("sim", "Possui deficiência?", "Não")] };
+  assert.deepStrictEqual(habilidadesSemNivel(coleta), ["Python", "Programação"]); // a já respondida e a pergunta sem níveis ficam de fora
+  assert.deepStrictEqual(habilidadesSemNivel({ campos: [] }), []);
 });

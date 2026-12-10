@@ -269,7 +269,7 @@ function criarEtapaCandidatura(deps = {}) {
           avisar(`Pendência em "${vaga.titulo}" [${portal ? PORTAIS[/** @type {keyof typeof PORTAIS} */ (portal)].nome : "formulário web"}]: ${motivos || "pendência"}.${onde ? ` Tela: ${onde}.` : ""}`);
         }
         const ehSolides = /(^|\.)solides\.com\.br$/.test(new URL(vaga.url).hostname.toLowerCase());
-        const aguardaRevisao = r.resultado === "pendencia" && !encerrada && visivel && !config.dryRun && (portal === "gupy" || ehSolides
+        const aguardaRevisao = r.resultado === "pendencia" && !encerrada && visivel && !config.dryRun && (portal === "gupy" || ehSolides || /^LinkedIn: candidatura simplificada/.test(motivoReal)
           ? !/^vaga encerrada/.test(motivoReal) && (limite === 1 || abertasComPendencia < 3)
           : r.preenchidos > 0 && !SEM_REVISAO.test(motivoReal));
         if (aguardaRevisao) abertasComPendencia += 1;
