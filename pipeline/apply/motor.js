@@ -209,11 +209,30 @@ async function trilhar(page, anotar, passo, detalhe) {
   anotar(`${passo}: tela "${titulo || "(sem título)"}" — ${detalhe}`);
 }
 
-/** Clica no botão que abre a candidatura (nunca em botão submit) e espera a página assentar. @param {any} page */
+/**
+ * page.evaluate que sobrevive a uma navegação em andamento ("Execution context was destroyed"): espera a página assentar e tenta de novo (até 3 vezes).
+ * Outros erros passam adiante. @param {any} page @param {(...args: any[]) => any} fn @param {any} [arg]
+ */
+async function avaliar(page, fn, arg) {
+  for (let tentativa = 0; ; tentativa += 1) {
+    try {
+      return await page.evaluate(fn, arg);
+    } catch (erro) {
+      if (tentativa >= 3 || !/context was destroyed|navigation/i.test(String(erro?.message || ""))) throw erro;
+      await page.waitForLoadState("domcontentloaded", { timeout: 8000 }).catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout?.(500);
+    }
+  }
+}
+
+/** Clica no botão que abre a candidatura (nunca em botão submit) e espera a página assentar (inclusive navegação que começa depois do clique). @param {any} page */
 async function abrirInicioDaCandidatura(page) {
-  const achou = await page.evaluate(marcarBotaoDeInicio);
+  const achou = await avaliar(page, marcarBotaoDeInicio);
   if (!achou) return false;
+  const urlAntes = page.url();
   await page.locator('[data-pv-inicio="1"]').first().click({ timeout: 5000 }).catch(() => {});
+  await page.waitForURL?.((/** @type {URL} */ u) => u.href !== urlAntes, { timeout: 3000 }).catch(() => {}); // sem mudança de URL: era modal ou troca na própria página
   await page.waitForLoadState("domcontentloaded", { timeout: 8000 }).catch(() => {});
   await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout?.(800); // modal que abre sem navegar
@@ -250,7 +269,7 @@ async function abrirCandidaturaDaGupy(page, { esperaMs = ESPERA_DO_CTA_MS } = {}
     if (jaInscrita(texto)) return { motivo: "já inscrita", jaInscrita: true };
     cta = await page.evaluate(marcarCtaDaGupy);
     if (cta) break;
-    if (temFormularioDeCandidatura(await page.evaluate(coletar))) return null; // já está na etapa de preenchimento: não há CTA a clicar
+    if (temFormularioDeCandidatura(await avaliar(page, coletar))) return null; // já está na etapa de preenchimento: não há CTA a clicar
     if (Date.now() >= limite) break;
     await pausa(PASSO_DA_ESPERA_MS);
   }
@@ -336,7 +355,7 @@ async function passarPelaTelaDeContinuacao(page, { email = "", cpf = "", esperaM
     if (!renderizou.pronta) anotar(`passo ${passo + 1}: a tela continuou carregando depois de ${Math.round(esperaMs / 1000)} s`);
     let escopo = await sondarEscopos(page);
     if (!escopo.modal && !escopo.texto) {
-      const coleta = await page.evaluate(coletar);
+      const coleta = await avaliar(page, coletar);
       // Etapa pronta = campo editável da etapa atual ou botão de avanço mapeado (não basta existir um formulário qualquer).
       if (etapaPronta(coleta)) { await trilhar(page, anotar, `passo ${passo + 1}`, "etapa pronta (campo editável ou botão de avanço): saio do loop"); return null; }
       escopo = await esperarTransicao(page, urlAntes, esperaMs, pausa);
@@ -412,7 +431,7 @@ async function passarPelaTelaDeContinuacao(page, { email = "", cpf = "", esperaM
   }
   // Passou dos 3 passos: se a tela não é uma etapa pronta, o loop acabou por limite e não por chegar ao formulário.
   await esperarRenderizar(page, esperaMs);
-  if (!etapaPronta(await page.evaluate(coletar))) {
+  if (!etapaPronta(await avaliar(page, coletar))) {
     await trilhar(page, anotar, "limite", `${MAX_PASSOS_DE_TRANSICAO} passos de transição esgotados sem chegar a uma etapa pronta`);
     return { motivo: `limite de ${MAX_PASSOS_DE_TRANSICAO} passos de transição sem chegar ao formulário` };
   }
@@ -551,14 +570,14 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
   }
 
   // Vaga que não aceita mais candidaturas (qualquer portal ou site): para na hora, antes de procurar campo ou botão.
-  if (vagaEncerrada(await page.evaluate(() => document.body?.innerText || "").catch(() => ""))) return parar([{ motivo: "vaga encerrada" }]);
+  if (vagaEncerrada(await avaliar(page, () => document.body?.innerText || "").catch(() => ""))) return parar([{ motivo: "vaga encerrada" }]);
 
-  let coleta = await page.evaluate(coletar);
+  let coleta = await avaliar(page, coletar);
   let bloqueio = bloqueioDaPagina(coleta);
   if (bloqueio) return parar(bloqueio);
   if (portal === "gupy" && !coleta.campos.some((/** @type {any} */ c) => c.aparece) && !coleta.botoes.some((/** @type {any} */ b) => ETAPA_INTERMEDIARIA.test(b.texto))) return parar([{ motivo: "etapa da candidatura não mapeada: nenhum campo reconhecido na tela" }]);
   if (generico && !temFormularioDeCandidatura(coleta) && await abrirInicioDaCandidatura(page)) {
-    coleta = await page.evaluate(coletar);
+    coleta = await avaliar(page, coletar);
     bloqueio = bloqueioDaPagina(coleta);
     if (bloqueio) return parar(bloqueio);
   }
@@ -610,7 +629,7 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
         if (ehTelaDeLogin(page.url())) return parar([{ motivo: "login necessário: a Gupy pediu login depois de Salvar e continuar" }]);
         if (!hostPermitido(page.url(), dominiosPermitidos)) return parar([{ motivo: "domínio fora da lista", campo: new URL(page.url()).hostname }]);
         await esperarRenderizar(page, esperaTransicaoMs || ESPERA_DE_TRANSICAO_MS);
-        coleta = await page.evaluate(coletar);
+        coleta = await avaliar(page, coletar);
         bloqueio = bloqueioDaPagina(coleta);
         if (bloqueio) return parar(bloqueio);
         continue; // próxima etapa: preenche pelo mesmo plano; pergunta obrigatória sem regra vira Pendência na hora
@@ -627,7 +646,7 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
   if (!enviar) return parar([{ motivo: "envio desligado (AUTO_SUBMIT=false)" }]); // A22
   if (!hostPermitido(page.url(), dominiosPermitidos)) return parar([{ motivo: "domínio fora da lista: preenchi, confira e envie você", campo: new URL(page.url()).hostname }]); // A20: genérico nunca envia fora da lista
 
-  coleta = await page.evaluate(coletar);
+  coleta = await avaliar(page, coletar);
   const candidatos = coleta.botoes.filter((/** @type {any} */ b) => {
     const t = limpar(b.texto);
     return !b.desabilitado && !BOTAO_NEGADO.test(t) && (b.tipo === "submit" || BOTAO_ENVIAR.test(t));
