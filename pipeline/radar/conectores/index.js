@@ -10,16 +10,17 @@ const { criarConectorIndeed } = require("./indeed");
 
 /**
  * @param {{ radar: { fontes: string[], reposGithub: string[], githubToken: string } }} config
+ * @param {(tipo: "descartes", entrada: Record<string, unknown>) => void} [registrar] log dos descartes feitos dentro do Conector (issue do GitHub sem destino)
  * @returns {import("../tipos").Conector[]}
  */
-function criarConectores(config) {
+function criarConectores(config, registrar) {
   const fabricas = /** @type {Record<string, () => import("../tipos").Conector[]>} */ ({
     gupy: () => [criarConectorGupy()],
     solides: () => [criarConectorSolides()],
     infojobs: () => [criarConectorInfojobs()],
     linkedin: () => [criarConectorLinkedin()],
     indeed: () => [criarConectorIndeed()],
-    github: () => criarConectoresGithub({ repos: config.radar.reposGithub, token: config.radar.githubToken })
+    github: () => criarConectoresGithub({ repos: config.radar.reposGithub, token: config.radar.githubToken, registrar })
   });
   return config.radar.fontes.flatMap((fonte) => fabricas[fonte]());
 }

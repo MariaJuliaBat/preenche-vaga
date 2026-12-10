@@ -218,6 +218,18 @@ async function registrarVagas(cliente, opcoes, vagas) {
 /** Texto da coluna K depois que o currículo sob medida foi gerado. Sem caminho de arquivo: a planilha pode ser compartilhada. */
 const TEXTO_CV_GERADO = "CV gerado - aguardando revisão";
 
+/** Vaga cujo único destino é um e-mail: a CLI nunca abre navegador para ela, a Candidata envia à mão. */
+const STATUS_ENVIO_EMAIL = "Envio manual por e-mail";
+/** Sufixo da coluna K quando o currículo da vaga de e-mail já foi gerado (a marca de e-mail continua valendo). */
+const SUFIXO_CV_GERADO = " - CV gerado";
+const STATUS_VAGA_ENCERRADA = "Descartada (vaga encerrada)";
+const STATUS_SEM_LINK = "Descartada (sem link de candidatura)";
+/** Pendência da Etapa candidatura para linha que ainda aponta para o GitHub (falta o link real). */
+const STATUS_LINK_DO_GITHUB = "Pendência: link do GitHub, falta extrair o link real de candidatura (rode --fix-github-sheet)";
+
+/** Coluna K já marcada com o currículo gerado (sozinha ou como sufixo da marca de e-mail). @param {string} motivo */
+const cvJaMarcado = (motivo) => /^cv gerado/.test(normalizar(motivo)) || normalizar(motivo).endsWith(normalizar(SUFIXO_CV_GERADO));
+
 /**
  * Todas as linhas de vaga da aba, com o número da linha na planilha.
  * @param {ClienteSheets} cliente
@@ -245,7 +257,20 @@ async function lerLinhasDeVagas(cliente, planilhaId) {
 async function lerPendentesDeCurriculo(cliente, planilhaId) {
   const linhas = await lerLinhasDeVagas(cliente, planilhaId);
   // Quem já tem CV ("CV gerado...") ou já parou numa Pendência de candidatura não precisa de currículo de novo.
-  return linhas.filter((l) => normalizar(l.situacao) === "se candidatar" && l.url.trim() !== "" && !/^(cv gerado|pendencia)/.test(normalizar(l.motivo)));
+  return linhas.filter((l) => normalizar(l.situacao) === "se candidatar" && l.url.trim() !== "" && !/^(cv gerado|pendencia|descartada)/.test(normalizar(l.motivo)) && !cvJaMarcado(l.motivo));
+}
+
+/**
+ * Vagas elegíveis a currículo: "Se candidatar", com link e sem Pendência de candidatura. `cvMarcado` diz se a coluna K já tem "CV gerado".
+ * Quem decide se gera de novo (PDF sumiu da pasta, --force) é a Etapa curriculo.
+ * @param {ClienteSheets} cliente
+ * @param {string} planilhaId
+ */
+async function lerElegiveisParaCurriculo(cliente, planilhaId) {
+  const linhas = await lerLinhasDeVagas(cliente, planilhaId);
+  return linhas
+    .filter((l) => normalizar(l.situacao) === "se candidatar" && l.url.trim() !== "" && !/^(pendencia|descartada)/.test(normalizar(l.motivo)))
+    .map((l) => ({ ...l, cvMarcado: cvJaMarcado(l.motivo) }));
 }
 
 /**
@@ -259,18 +284,67 @@ async function marcarCurriculoGerado(cliente, planilhaId, url) {
   const alvo = (await lerLinhasDeVagas(cliente, planilhaId)).find((l) => normalizarUrl(l.url) === normalizarUrl(url));
   if (!alvo) return false;
   const { aba } = PLANILHA;
-  await cliente.escreverValores(planilhaId, intervalo(aba, `K${alvo.linha}`, `K${alvo.linha}`), [[TEXTO_CV_GERADO]]);
+  // Vaga de e-mail mantém a marca de envio manual: sobrescrever faria a linha parecer uma candidatura comum.
+  const eEmail = /^envio manual/.test(normalizar(alvo.motivo));
+  const texto = eEmail ? `${STATUS_ENVIO_EMAIL}${SUFIXO_CV_GERADO}` : TEXTO_CV_GERADO;
+  await cliente.escreverValores(planilhaId, intervalo(aba, `K${alvo.linha}`, `K${alvo.linha}`), [[texto]]);
   return true;
 }
 
+/** Status (coluna K) de uma vaga que o filtro de perfil/local/PcD da candidatura recusou antes de abrir o navegador. */
+const STATUS_DESCARTADA = "Descartada (filtro)";
+
 /**
- * Vagas para a Etapa candidatura: coluna I = "Se candidatar" e com link. Quem já está "Candidatura enviada" não volta (A28).
+ * Vagas para a Etapa candidatura: coluna I = "Se candidatar" e com link. Quem já está "Candidatura enviada" não volta (A28),
+ * e quem o filtro já descartou (coluna K "Descartada (filtro)") também não.
  * @param {ClienteSheets} cliente
  * @param {string} planilhaId
  */
 async function lerVagasParaCandidatar(cliente, planilhaId) {
   const linhas = await lerLinhasDeVagas(cliente, planilhaId);
-  return linhas.filter((l) => normalizar(l.situacao) === "se candidatar" && l.url.trim() !== "");
+  // A mesma vaga repetida em outra linha: se uma delas já foi candidatada, nenhuma volta para a fila.
+  const feitas = linhas.filter(linhaJaCandidatada);
+  const jaFeitas = new Set(feitas.map((l) => normalizarUrl(l.url)).filter(Boolean));
+  // Mesma vaga com outro link (Gupy e LinkedIn, por exemplo): mesma empresa e mesmo título.
+  const chave = (/** @type {{ empresa: string, titulo: string }} */ l) => (normalizar(l.empresa) && normalizar(l.titulo) ? `${normalizar(l.empresa)}|${normalizar(l.titulo)}` : "");
+  const vagasFeitas = new Set(feitas.map(chave).filter(Boolean));
+  // "Envio manual por e-mail" também fica de fora: não há formulário para abrir.
+  return linhas.filter((l) => normalizar(l.situacao) === "se candidatar" && l.url.trim() !== "" && !/^(descartada|envio manual)/.test(normalizar(l.motivo))
+    && !linhaJaCandidatada(l) && !jaFeitas.has(normalizarUrl(l.url)) && !vagasFeitas.has(chave(l)));
+}
+
+/** Coluna I ou K dizendo que a candidatura já existe ("Candidatura enviada", "Enviada", "Já inscrita (confirmado na Gupy)", "Aplicada"...). */
+const JA_CANDIDATADA = /^(candidatura (ja )?(foi )?(enviada|realizada)|enviada|ja inscrit[oa]|inscrit[oa]|aplicada|candidatad[oa])/;
+/** @param {{ situacao: string, motivo: string }} l */
+const linhaJaCandidatada = (l) => JA_CANDIDATADA.test(normalizar(l.situacao)) || JA_CANDIDATADA.test(normalizar(l.motivo));
+
+/**
+ * Escritas por número de linha (usadas pelo --fix-github-sheet, que já leu as linhas). Todas em RAW.
+ * @param {ClienteSheets} cliente @param {string} planilhaId @param {number} linha @param {"C" | "K" | "L"} coluna @param {string} valor
+ */
+async function escreverCelula(cliente, planilhaId, linha, coluna, valor) {
+  await cliente.escreverValores(planilhaId, intervalo(PLANILHA.aba, `${coluna}${linha}`, `${coluna}${linha}`), [[valor]]);
+}
+
+/** Coluna L: acrescenta um trecho, sem repetir se já está lá. @param {string} atual @param {string} trecho */
+function acrescentarObservacao(atual, trecho) {
+  const partes = String(atual ?? "").split(" | ").map((x) => x.trim()).filter(Boolean);
+  return (partes.includes(trecho) ? partes : [...partes, trecho]).join(" | ");
+}
+
+/**
+ * Escreve "Descartada (filtro)" na coluna K da linha da vaga (achada pela URL normalizada). Não mexe em I, J nem L.
+ * @param {ClienteSheets} cliente
+ * @param {string} planilhaId
+ * @param {string} url
+ * @returns {Promise<boolean>} false se a vaga não está na planilha
+ */
+async function marcarDescartada(cliente, planilhaId, url) {
+  const alvo = (await lerLinhasDeVagas(cliente, planilhaId)).find((l) => normalizarUrl(l.url) === normalizarUrl(url));
+  if (!alvo) return false;
+  const { aba } = PLANILHA;
+  await cliente.escreverValores(planilhaId, intervalo(aba, `K${alvo.linha}`, `K${alvo.linha}`), [[STATUS_DESCARTADA]]);
+  return true;
 }
 
 /**
@@ -293,16 +367,21 @@ function montarObservacoes(atual, { cv, recibo }) {
  * @returns {Promise<boolean>} false se a vaga não está na planilha
  */
 async function atualizarCandidatura(cliente, planilhaId, url, { enviada, status, cv, recibo }) {
-  const alvo = (await lerLinhasDeVagas(cliente, planilhaId)).find((l) => normalizarUrl(l.url) === normalizarUrl(url));
-  if (!alvo) return false;
+  // Todas as linhas com esta URL (a mesma vaga pode aparecer duas vezes): nenhuma fica elegível de novo.
+  const alvos = (await lerLinhasDeVagas(cliente, planilhaId)).filter((l) => normalizarUrl(l.url) === normalizarUrl(url));
+  if (alvos.length === 0) return false;
   const { aba } = PLANILHA;
-  await cliente.escreverValores(planilhaId, intervalo(aba, `I${alvo.linha}`, `I${alvo.linha}`), [[enviada ? "Candidatura enviada" : "Se candidatar"]]);
-  await cliente.escreverValores(planilhaId, intervalo(aba, `K${alvo.linha}`, `L${alvo.linha}`), [[status, montarObservacoes(alvo.observacoes, { cv, recibo })]]);
+  for (const alvo of alvos) {
+    await cliente.escreverValores(planilhaId, intervalo(aba, `I${alvo.linha}`, `I${alvo.linha}`), [[enviada ? "Candidatura enviada" : "Se candidatar"]]);
+    await cliente.escreverValores(planilhaId, intervalo(aba, `K${alvo.linha}`, `L${alvo.linha}`), [[status, montarObservacoes(alvo.observacoes, { cv, recibo })]]);
+  }
   return true;
 }
 
 module.exports = {
   normalizarUrl, criarClienteSheets, lerVagas, montarLinha, registrarVagas,
-  lerLinhasDeVagas, lerPendentesDeCurriculo, marcarCurriculoGerado, TEXTO_CV_GERADO,
-  lerVagasParaCandidatar, montarObservacoes, atualizarCandidatura
+  lerLinhasDeVagas, linhaJaCandidatada, lerPendentesDeCurriculo, lerElegiveisParaCurriculo, marcarCurriculoGerado, TEXTO_CV_GERADO,
+  lerVagasParaCandidatar, montarObservacoes, atualizarCandidatura, marcarDescartada, STATUS_DESCARTADA,
+  STATUS_ENVIO_EMAIL, SUFIXO_CV_GERADO, STATUS_VAGA_ENCERRADA, STATUS_SEM_LINK, STATUS_LINK_DO_GITHUB,
+  escreverCelula, acrescentarObservacao, cvJaMarcado
 };

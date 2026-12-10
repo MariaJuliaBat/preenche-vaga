@@ -54,9 +54,9 @@ test("validar acusa arquivo de Service Account inexistente", () => {
   assert.ok(erros.some((e) => e.includes("não existe")));
 });
 
-test("pastas de saída ficam dentro de output/ (ignorado pelo Git)", () => {
+test("pastas de saída ficam dentro de output/ (ignorado pelo Git); a Sessão do navegador fica em .brave-profile/ (também ignorada)", () => {
   const { pastas } = montarConfig({});
-  for (const pasta of Object.values(pastas)) assert.ok(pasta.includes(`${path.sep}output`), pasta);
+  for (const pasta of Object.values(pastas).filter((x) => x !== pastas.sessaoNavegador)) assert.ok(pasta.includes(`${path.sep}output`), pasta);
 });
 
 test("lerArquivoEnv ignora comentários e tira aspas", () => {
@@ -95,4 +95,13 @@ test("RD23: vigência ou lote que não seja inteiro positivo para com erro claro
     assert.throws(() => montarConfig({ MAX_VAGAS_LOTE: ruim }), /MAX_VAGAS_LOTE/);
     assert.throws(() => montarConfig({ RADAR_VIGENCIA_DIAS: ruim }), /RADAR_VIGENCIA_DIAS/);
   }
+});
+
+test("INCLUIR_VAGAS_PCD: padrão false; só aceita true ou false", () => {
+  const { montarConfig } = require("../../pipeline/config");
+  assert.strictEqual(montarConfig({}).radar.incluirPcd, false);
+  assert.strictEqual(montarConfig({ INCLUIR_VAGAS_PCD: "true" }).radar.incluirPcd, true);
+  assert.throws(() => montarConfig({ INCLUIR_VAGAS_PCD: "sim" }), /INCLUIR_VAGAS_PCD/);
+  assert.strictEqual(montarConfig({}, { force: true }).forcarCv, true);
+  assert.strictEqual(montarConfig({}).forcarCv, false);
 });

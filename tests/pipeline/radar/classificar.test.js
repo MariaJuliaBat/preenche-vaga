@@ -69,10 +69,10 @@ test("RD8: sem data, sem link individual ou link vazio viram Pista", () => {
 });
 
 test("RD9: nível permitido, bloqueado e desconhecido", () => {
-  for (const titulo of ["Estágio em Desenvolvimento", "Dev Junior Node", "Trainee de Tecnologia", "Desenvolvedor Jr", "Dev Júnior/Pleno"]) {
+  for (const titulo of ["Estágio em Desenvolvimento", "Dev Junior Node", "Trainee de Tecnologia", "Desenvolvedor Jr"]) {
     assert.strictEqual(resultadoDe({ titulo, rotulos: ["Remoto"] }).resultado, "aprovada", titulo);
   }
-  for (const titulo of ["Desenvolvedor Pleno", "Dev Sênior", "Desenvolvedor Senior Python", "Tech Lead Backend", "Coordenador de Desenvolvimento", "Gerente de Engenharia de Software", "Especialista em Node"]) {
+  for (const titulo of ["Desenvolvedor Pleno", "Dev Júnior/Pleno", "Desenvolvedor Jr/Pl", "Dev Sênior", "Desenvolvedor Senior Python", "Tech Lead Backend", "Coordenador de Desenvolvimento", "Gerente de Engenharia de Software", "Especialista em Node"]) {
     const c = resultadoDe({ titulo, rotulos: ["Remoto"] });
     assert.deepStrictEqual([titulo, c.resultado, c.motivo], [titulo, "descarte", "nível"]);
   }
@@ -188,4 +188,43 @@ test("local: vaga com cidade ou estado de fora do DF e sem remoto explícito é 
   assert.strictEqual(sit("Dev Júnior - Remoto, São Paulo"), "elegivel");
   assert.strictEqual(sit("Dev Júnior", { local: "Brasília, DF" }), "elegivel");
   assert.strictEqual(sit("Dev Go - Estágio"), "desconhecido"); // "Go" é linguagem, não o estado de Goiás
+});
+
+test("PcD: vaga exclusiva é descartada no título ou na descrição, salvo INCLUIR_VAGAS_PCD=true", () => {
+  for (const extra of [
+    { titulo: "Desenvolvedor Júnior - Vaga exclusiva PcD" },
+    { titulo: "Dev Júnior (PCD)" },
+    { descricao: "Vaga afirmativa para pessoas com deficiência." },
+    { descricao: "Oportunidade para Pessoa com Deficiência no time de produto." }
+  ]) {
+    const c = resultadoDe(extra);
+    assert.deepStrictEqual([c.resultado, c.motivo], ["descarte", "PcD"], JSON.stringify(extra));
+    assert.strictEqual(resultadoDe(extra, { ...CTX, incluirPcd: true }).resultado, "aprovada", JSON.stringify(extra));
+  }
+  assert.strictEqual(resultadoDe({}).resultado, "aprovada"); // vaga comum não é afetada
+});
+
+test("local: cidade de fora (/SP, - SP, Indaiatuba, São José do Rio Preto) sem remoto é descartada; com remoto ou em Brasília/DF passa", () => {
+  for (const titulo of ["Desenvolvedor Júnior /SP", "Desenvolvedor Júnior - SP", "Desenvolvedor Júnior - Indaiatuba", "Desenvolvedor Júnior - São José do Rio Preto"]) {
+    const c = resultadoDe({ titulo, rotulos: [] });
+    assert.deepStrictEqual([titulo, c.resultado, c.motivo], [titulo, "descarte", "local"]);
+  }
+  const naDescricao = resultadoDe({ rotulos: [], descricao: "Atuação na sede em Indaiatuba." });
+  assert.deepStrictEqual([naDescricao.resultado, naDescricao.motivo], ["descarte", "local"]);
+  assert.strictEqual(resultadoDe({ titulo: "Desenvolvedor Júnior - Indaiatuba/SP (Remoto)", rotulos: [] }).resultado, "aprovada");
+  assert.strictEqual(resultadoDe({ titulo: "Desenvolvedor Júnior - SP", rotulos: [], descricao: "Trabalho em home office." }).resultado, "aprovada");
+  assert.strictEqual(resultadoDe({ titulo: "Desenvolvedor Júnior", rotulos: ["Híbrido", "Brasília - DF"] }).resultado, "aprovada");
+});
+
+test("área e senioridade fora do foco: ISP, Telecom e Suporte de Campo são descartados; título Júnior/Pleno também", () => {
+  for (const titulo of ["Analista de Suporte Júnior - Provedor de Internet", "Desenvolvedor Júnior ISP", "Analista Telecom Júnior", "Técnico de Suporte de Campo Júnior"]) {
+    const c = resultadoDe({ titulo });
+    assert.deepStrictEqual([titulo, c.resultado, c.motivo], [titulo, "descarte", "área"]);
+  }
+  const naDescricao = resultadoDe({ descricao: "Atendemos provedores de internet de todo o país." });
+  assert.deepStrictEqual([naDescricao.resultado, naDescricao.motivo], ["descarte", "área"]);
+  assert.strictEqual(resultadoDe({ descricao: "Somos uma empresa de telecom com time de produto." }).resultado, "aprovada"); // ramo da empresa na descrição não basta
+  const nivel = resultadoDe({ titulo: "Desenvolvedor Júnior/Pleno" });
+  assert.deepStrictEqual([nivel.resultado, nivel.motivo], ["descarte", "nível"]);
+  assert.strictEqual(resultadoDe({ titulo: "Estágio PL/SQL" }).resultado, "aprovada"); // "PL/SQL" não é nível Pleno
 });

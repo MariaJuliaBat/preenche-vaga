@@ -5,6 +5,8 @@
  * @typedef {object} VagaBruta
  * @property {string} titulo
  * @property {string} url link individual da vaga ("" se a fonte não tiver)
+ * @property {"link" | "email"} [canal] como se candidata: "link" (padrão, url é o destino) ou "email" (envio manual; url é só a página da vaga)
+ * @property {string} [email] endereço de candidatura quando canal é "email"
  * @property {string} [empresa]
  * @property {string} [descricao]
  * @property {string[]} [rotulos] etiquetas da fonte (labels, tags)

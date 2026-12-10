@@ -9,6 +9,7 @@ revisao.md
 !.env.example
 secrets/
 output/
+.brave-profile/
 token*.json
 
 # PDFs gerados só ficam em output/ (ignorado); nenhum PDF solto vai para o Git

@@ -4,6 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const RAIZ = path.join(__dirname, "..");
+/** Pasta ÚNICA da Sessão do Brave (login e candidatura): absoluta e fixa, independe de onde o terminal foi aberto. */
+const SESSAO_NAVEGADOR = path.resolve(__dirname, "..", ".brave-profile");
+/** Quantas vagas o --only-apply abre por execução, se não houver --limit. */
+const LIMITE_PADRAO_CANDIDATURAS = 3;
 
 // Contrato com a planilha de controle (aba "Vagas").
 const PLANILHA = Object.freeze({
@@ -59,6 +63,19 @@ function lerAutoSubmit(valor) {
 }
 
 /**
+ * Booleano do .env: só "true" ou "false" (vazio usa o padrão). Qualquer outra coisa é erro, para não adivinhar.
+ * @param {string | undefined} valor
+ * @param {string} nome
+ * @param {boolean} padrao
+ */
+function lerBooleano(valor, nome, padrao) {
+  if (valor === undefined || valor === "") return padrao;
+  if (valor === "true") return true;
+  if (valor === "false") return false;
+  throw new Error(`${nome} deve ser "true" ou "false" (recebi "${valor}").`);
+}
+
+/**
  * Inteiro positivo do .env (RD23). Vazio usa o padrão; qualquer outra coisa que não seja inteiro positivo é erro.
  * @param {string | undefined} valor
  * @param {string} nome
@@ -100,15 +117,18 @@ function extrairIdGoogle(url) {
 
 /**
  * @param {Record<string, string | undefined>} env variáveis já mescladas (process.env + .env)
- * @param {{ dryRun?: boolean }} [opcoes]
+ * @param {{ dryRun?: boolean, force?: boolean, limit?: number, porSite?: boolean }} [opcoes] `limit`: máximo de vagas na etapa candidatura (padrão 3); `porSite`: uma vaga de cada site
  */
 function montarConfig(env, opcoes = {}) {
   const dryRun = Boolean(opcoes.dryRun);
+  const forcarCv = Boolean(opcoes.force);
   const autoSubmit = lerAutoSubmit(env.AUTO_SUBMIT);
   const saida = path.resolve(RAIZ, env.OUTPUT_DIR || "output");
 
   return {
     dryRun,
+    // --force (só com --only-cv): regera os currículos de todas as vagas elegíveis, mesmo as já marcadas "CV gerado" ou com PDF existente.
+    forcarCv,
     autoSubmit,
     // --dry-run vence AUTO_SUBMIT: simular nunca envia nem escreve na planilha.
     enviarCandidatura: autoSubmit && !dryRun,
@@ -121,10 +141,14 @@ function montarConfig(env, opcoes = {}) {
     dadosComplementares: path.resolve(RAIZ, env.DADOS_COMPLEMENTARES_FILE || "secrets/dados-complementares.json"),
     planilha: PLANILHA,
     // Auto-Apply: janela visível por padrão (a aba com Pendência fica aberta para você terminar). APPLY_HEADLESS=true esconde a janela.
-    apply: { headless: env.APPLY_HEADLESS === "true" },
+    apply: { headless: env.APPLY_HEADLESS === "true", limite: opcoes.limit ?? LIMITE_PADRAO_CANDIDATURAS, porSite: Boolean(opcoes.porSite), cpf: env.APPLY_CPF || "",
+      // Pretensão salarial da Gupy: média pesquisada (Gemini com busca na web). Desliga com APPLY_PESQUISAR_SALARIO=false; sem GEMINI_API_KEY só o cache responde.
+      salario: { pesquisar: env.APPLY_PESQUISAR_SALARIO !== "false", gemini: { apiKey: env.GEMINI_API_KEY || "", modelo: env.GEMINI_MODEL || undefined, modeloReserva: env.GEMINI_FALLBACK_MODEL || undefined } } }, // APPLY_CPF: CPF para a tela "Vamos continuar" da Gupy (vence os Dados Complementares)
     radar: {
       vigenciaDias: lerInteiroPositivo(env.RADAR_VIGENCIA_DIAS, "RADAR_VIGENCIA_DIAS", 20),
       maxVagasLote: lerInteiroPositivo(env.MAX_VAGAS_LOTE, "MAX_VAGAS_LOTE", 10),
+      // Vagas exclusivas para PcD ficam de fora do Radar, salvo INCLUIR_VAGAS_PCD=true.
+      incluirPcd: lerBooleano(env.INCLUIR_VAGAS_PCD, "INCLUIR_VAGAS_PCD", false),
       fontes: lerFontes(env.RADAR_FONTES),
       reposGithub: env.RADAR_REPOS_GITHUB !== undefined && env.RADAR_REPOS_GITHUB !== ""
         ? lerLista(env.RADAR_REPOS_GITHUB)
@@ -140,8 +164,8 @@ function montarConfig(env, opcoes = {}) {
       curriculos: path.join(saida, "cvs"),
       recibos: path.join(saida, "receipts"),
       logs: path.join(saida, "logs"),
-      // Sessão persistente do Playwright (login feito uma vez, reaproveitado depois).
-      sessaoNavegador: path.resolve(RAIZ, env.BROWSER_USER_DATA_DIR || path.join(saida, "sessao-navegador"))
+      // Sessão persistente do Brave/Playwright: UMA pasta fixa (nunca temporária) para --login e --only-apply, para o login valer nas duas.
+      sessaoNavegador: SESSAO_NAVEGADOR
     }
   };
 }
@@ -167,4 +191,4 @@ function validar(config, env, etapas) {
   return erros;
 }
 
-module.exports = { PLANILHA, ETAPAS, lerArquivoEnv, lerAutoSubmit, extrairIdGoogle, montarConfig, validar };
+module.exports = { SESSAO_NAVEGADOR, LIMITE_PADRAO_CANDIDATURAS, PLANILHA, ETAPAS, lerArquivoEnv, lerAutoSubmit, extrairIdGoogle, montarConfig, validar };

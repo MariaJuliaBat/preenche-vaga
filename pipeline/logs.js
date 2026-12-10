@@ -2,10 +2,11 @@
 //   descartes.jsonl: vagas recusadas, com o motivo
 //   pistas.jsonl:    vagas promissoras sem link individual ou sem data confirmada, para revisão manual
 //   pendencias.jsonl: candidaturas pausadas para intervenção humana (escrito pela Etapa candidatura, futura)
+//   candidaturas.jsonl: vagas já enviadas ou já inscritas (só URL e resultado): a Etapa candidatura nunca as abre de novo
 const fs = require("node:fs");
 const path = require("node:path");
 
-const ARQUIVOS = Object.freeze({ descartes: "descartes.jsonl", pistas: "pistas.jsonl", pendencias: "pendencias.jsonl" });
+const ARQUIVOS = Object.freeze({ descartes: "descartes.jsonl", pistas: "pistas.jsonl", pendencias: "pendencias.jsonl", candidaturas: "candidaturas.jsonl" });
 
 /**
  * @param {string} pastaLogs

@@ -54,6 +54,7 @@ globalThis.MAPEAMENTO_CAMPOS = [
     campo: "nome",
     palavras: ["nome", "name", "full name"]
   },
+  { campo: "emailSecundario", palavras: ["email secundario", "e-mail secundario", "secondary email", "secondaryemail", "email alternativo", "e-mail alternativo", "alternate email", "email adicional", "e-mail adicional", "segundo email", "segundo e-mail"] }, // sem dado: o e-mail principal nunca vai no secundário
   {
     campo: "email",
     palavras: ["email", "e-mail", "correio eletronico"]
@@ -92,6 +93,16 @@ globalThis.MAPEAMENTO_VALORES = [
   ["imediata", "imediato", "inicio imediato", "assim que possivel", "imediatamente"],
   ["sim", "yes", "s"],
   ["nao", "no", "n"]
+];
+
+// Perguntas fechadas com resposta determinística (só o pipeline lê; a extensão ignora). Ordem importa: a primeira que casa vence, então
+// "indicou você" vem antes de "trabalha na empresa". Palavras já sem acento e em minúsculas. Nada de salário, disponibilidade ou deficiência aqui.
+//   radio:    marca a opção cujo texto é `resposta`.
+//   combobox: abre e escolhe a primeira opção da lista `preferencias` que existir; se nenhuma existir, fecha e segue (se o campo for opcional).
+globalThis.MAPEAMENTO_RESPOSTAS_FIXAS = [
+  { campo: "indicacao", tipo: "radio", palavras: ["indicou", "indicacao"], resposta: "nao" },
+  { campo: "vinculoComEmpresa", tipo: "radio", palavras: ["trabalha na empresa", "colaborador"], resposta: "nao" },
+  { campo: "origemDaVaga", tipo: "combobox", palavras: ["onde voce encontrou", "como voce soube", "como voce conheceu"], preferencias: ["LinkedIn", "Gupy", "Site de vagas"] }
 ];
 
 // Textos de Aceite (P26): checkbox de termos, privacidade/LGPD ou declaração de veracidade. O pipeline NUNCA marca estes.

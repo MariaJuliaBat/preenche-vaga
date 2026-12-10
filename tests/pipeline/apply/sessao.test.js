@@ -2,42 +2,78 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
-const { loginAssistido, portalDaUrl, abrirContextoPersistente, acharBrave, PORTAIS } = require("../../../pipeline/apply/sessao");
+const { PassThrough } = require("node:stream");
+const { loginAssistido, portalDaUrl, abrirContextoPersistente, acharBrave, PORTAIS, ABAS_DE_LOGIN } = require("../../../pipeline/apply/sessao");
 
 const CONFIG = { pastas: { sessaoNavegador: "C:/fake/output/sessao-navegador" } };
 
-function navegadorFalso() {
+function navegadorFalso({ fechaSozinho = true } = {}) {
   const contexto = new EventEmitter();
   const visitadas = [];
-  const pagina = { goto: async (url) => { visitadas.push(url); } };
-  contexto.pages = () => [pagina];
-  contexto.newPage = async () => pagina;
+  const paginas = [];
+  const nova = () => { const pagina = { goto: async (url) => { visitadas.push(url); } }; paginas.push(pagina); return pagina; };
+  contexto.pages = () => paginas;
+  contexto.newPage = async () => nova();
+  contexto.fechou = false;
+  contexto.close = async () => { contexto.fechou = true; contexto.emit("close"); };
+  nova();
   const aberturas = [];
-  const abrir = async (opcoes) => { aberturas.push(opcoes); setImmediate(() => contexto.emit("close")); return contexto; };
-  return { abrir, aberturas, visitadas };
+  const abrir = async (opcoes) => { aberturas.push(opcoes); if (fechaSozinho) setImmediate(() => contexto.emit("close")); return contexto; };
+  return { abrir, aberturas, visitadas, contexto };
 }
 
 test("A1/A3: --login abre VISÍVEL na pasta da Sessão e vai para a página de login do Portal", async () => {
   const f = navegadorFalso();
   const saidas = [];
-  await loginAssistido({ config: CONFIG, portal: "gupy", saida: (t) => saidas.push(t), abrir: f.abrir });
+  await loginAssistido({ config: CONFIG, portal: "gupy", saida: (t) => saidas.push(t), abrir: f.abrir, entrada: new PassThrough() });
   assert.deepStrictEqual(f.aberturas, [{ pasta: CONFIG.pastas.sessaoNavegador, visivel: true }]);
   assert.deepStrictEqual(f.visitadas, [PORTAIS.gupy.login]);
-  assert.match(saidas.join("\n"), /FECHE a janela/);
+  assert.match(saidas.join("\n"), /pressione ENTER aqui no terminal \(ou feche o navegador\)/);
   assert.match(saidas.join("\n"), /Sessão salva/);
 });
 
-test("--login sem portal abre em branco (nenhuma navegação)", async () => {
+test("--login sem portal abre uma aba por plataforma: Gupy, InfoJobs, LinkedIn e Sólides", async () => {
   const f = navegadorFalso();
-  await loginAssistido({ config: CONFIG, saida: () => {}, abrir: f.abrir });
+  await loginAssistido({ config: CONFIG, saida: () => {}, abrir: f.abrir, entrada: new PassThrough() });
   assert.strictEqual(f.aberturas.length, 1);
-  assert.deepStrictEqual(f.visitadas, []);
+  assert.deepStrictEqual(f.visitadas, ["https://portal.gupy.io/", "https://www.infojobs.com.br/", "https://www.linkedin.com/login", "https://vagas.solides.com.br/"]);
+  assert.deepStrictEqual(ABAS_DE_LOGIN.map((a) => a.url), f.visitadas);
+});
+
+test("--login não fecha sozinho: espera o ENTER, e só então fecha o navegador (cookies no disco)", async () => {
+  const f = navegadorFalso({ fechaSozinho: false });
+  const entrada = new PassThrough();
+  const saidas = [];
+  let terminou = false;
+  const rodando = loginAssistido({ config: CONFIG, saida: (t) => saidas.push(t), abrir: f.abrir, entrada }).then(() => { terminou = true; });
+  await new Promise((r) => setTimeout(r, 80)); // sem tempo limite curto: segue esperando
+  assert.strictEqual(terminou, false);
+  assert.strictEqual(f.contexto.fechou, false);
+  assert.ok(saidas.includes("Faça login nas abas abertas e pressione ENTER aqui no terminal (ou feche o navegador) para salvar a sessão..."));
+  entrada.write("\n");
+  await rodando;
+  assert.strictEqual(f.contexto.fechou, true);
+  assert.match(saidas.join("\n"), /Sessão salva/);
+});
+
+test("--login: fim da entrada (stdin fechado, como no Dashboard) não encerra; fechar a janela encerra", async () => {
+  const f = navegadorFalso({ fechaSozinho: false });
+  const entrada = new PassThrough();
+  let terminou = false;
+  const rodando = loginAssistido({ config: CONFIG, saida: () => {}, abrir: f.abrir, entrada }).then(() => { terminou = true; });
+  entrada.end();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.strictEqual(terminou, false);
+  f.contexto.emit("close"); // a pessoa fechou o Brave
+  await rodando;
+  assert.strictEqual(terminou, true);
+  assert.strictEqual(f.contexto.fechou, true); // close() explícito mesmo com a janela já fechada: garante os cookies no disco
 });
 
 test("portal desconhecido (inclusive LinkedIn, fora da automação) é recusado antes de abrir o navegador", async () => {
   const f = navegadorFalso();
   for (const portal of ["linkedin", "programathor", "qualquer"]) {
-    await assert.rejects(() => loginAssistido({ config: CONFIG, portal, saida: () => {}, abrir: f.abrir }), /Portal desconhecido/);
+    await assert.rejects(() => loginAssistido({ config: CONFIG, portal, saida: () => {}, abrir: f.abrir, entrada: new PassThrough() }), /Portal desconhecido/);
   }
   assert.strictEqual(f.aberturas.length, 0);
 });
@@ -79,6 +115,7 @@ test("navegador real: tenta Edge, cai para Chrome, sem --no-sandbox e sem --enab
   assert.deepStrictEqual(chamadas.map((c) => c.channel), ["msedge", "chrome"]);
   for (const c of chamadas) {
     assert.deepStrictEqual(c.ignoreDefaultArgs, ["--enable-automation"]);
+    assert.ok(c.args.includes("--disable-blink-features=AutomationControlled"));
     assert.ok(!(c.args || []).includes("--no-sandbox"));
   }
 });
@@ -147,6 +184,65 @@ test("navegador: sem Brave instalado, tenta Edge e depois Chrome; opções sem -
 
 test("loginAssistido repassa o executavel do config à abertura", async () => {
   const f = navegadorFalso();
-  await loginAssistido({ config: { ...CONFIG, navegador: { executavel: OUTRO_BRAVE } }, saida: () => {}, abrir: f.abrir });
+  await loginAssistido({ config: { ...CONFIG, navegador: { executavel: OUTRO_BRAVE } }, saida: () => {}, abrir: f.abrir, entrada: new PassThrough() });
   assert.deepStrictEqual(f.aberturas, [{ pasta: CONFIG.pastas.sessaoNavegador, visivel: true, executavel: OUTRO_BRAVE }]);
+});
+
+test("A sessão usa UMA pasta fixa .brave-profile na raiz do projeto (não do terminal), nunca temporária, com ou sem BROWSER_USER_DATA_DIR no .env", () => {
+  const path = require("node:path");
+  const os = require("node:os");
+  const { montarConfig, SESSAO_NAVEGADOR } = require("../../../pipeline/config");
+  const esperado = path.resolve(__dirname, "..", "..", "..", ".brave-profile");
+  assert.strictEqual(SESSAO_NAVEGADOR, esperado);
+  const antes = process.cwd();
+  process.chdir(os.tmpdir()); // terminal aberto em outra pasta: a Sessão é a mesma
+  try {
+    assert.strictEqual(montarConfig({}).pastas.sessaoNavegador, esperado);
+    assert.strictEqual(montarConfig({ BROWSER_USER_DATA_DIR: "C:/tmp/outra", OUTPUT_DIR: "C:/tmp/saida" }).pastas.sessaoNavegador, esperado);
+  } finally { process.chdir(antes); }
+});
+
+test("launchBraveContext é a única porta: --login e --only-apply a usam e, sem pasta, caem na Sessão fixa", async () => {
+  const { launchBraveContext } = require("../../../pipeline/apply/sessao");
+  const { SESSAO_NAVEGADOR } = require("../../../pipeline/config");
+  assert.strictEqual(launchBraveContext, abrirContextoPersistente);
+  const usadas = [];
+  const chromium = { launchPersistentContext: async (pasta) => { usadas.push(pasta); return {}; } };
+  const fs = require("node:fs");
+  const mk = fs.mkdirSync; // a pasta real não deve ser criada pelo teste
+  fs.mkdirSync = () => {};
+  try { await launchBraveContext({ visivel: true, env: {}, chromium, existe: () => false }); } finally { fs.mkdirSync = mk; }
+  assert.deepStrictEqual(usadas, [SESSAO_NAVEGADOR]);
+});
+
+test("login: cookie de sessão (sem validade, como o da Gupy) ganha validade; quem já tem validade fica como está", async () => {
+  const { persistirCookiesDeSessao } = require("../../../pipeline/apply/sessao");
+  const gravados = [];
+  const contexto = {
+    cookies: async () => [
+      { name: "sessao", value: "x", domain: "portal.gupy.io", path: "/", expires: -1 },
+      { name: "fixo", value: "y", domain: "infojobs.com.br", path: "/", expires: Math.floor(Date.now() / 1000) + 3600 }
+    ],
+    addCookies: async (c) => { gravados.push(...c); }
+  };
+  assert.strictEqual(await persistirCookiesDeSessao(contexto, 30), 1);
+  assert.deepStrictEqual(gravados.map((c) => c.name), ["sessao"]);
+  assert.ok(gravados[0].expires > Date.now() / 1000 + 29 * 86400);
+  assert.strictEqual(await persistirCookiesDeSessao({}), 0); // contexto sem a API (ou já fechado): não quebra
+  assert.strictEqual(await persistirCookiesDeSessao({ cookies: async () => { throw new Error("fechado"); }, addCookies: async () => {} }), 0);
+});
+
+test("login: ao apertar ENTER, torna persistentes os cookies de sessão antes de fechar", async () => {
+  const f = navegadorFalso({ fechaSozinho: false });
+  const ordem = [];
+  f.contexto.cookies = async () => { ordem.push("lê"); return [{ name: "s", value: "x", domain: "portal.gupy.io", path: "/", expires: -1 }]; };
+  f.contexto.addCookies = async () => { ordem.push("grava"); };
+  const close = f.contexto.close;
+  f.contexto.close = async () => { ordem.push("fecha"); await close(); };
+  const entrada = new PassThrough();
+  const rodando = loginAssistido({ config: CONFIG, saida: () => {}, abrir: f.abrir, entrada });
+  await new Promise((r) => setTimeout(r, 30));
+  entrada.write("\n");
+  await rodando;
+  assert.ok(ordem.indexOf("grava") !== -1 && ordem.indexOf("grava") < ordem.lastIndexOf("fecha"), ordem.join(","));
 });

@@ -8,6 +8,7 @@
  * @property {number} enviadas candidaturas enviadas com sucesso
  * @property {number} pendencias candidaturas pausadas para intervenção humana
  * @property {number} simuladas candidaturas preenchidas em --dry-run (nada enviado)
+ * @property {number} jaInscritas vagas em que o portal mostrou que a candidatura já existia (puladas)
  * @property {{ titulo: string, resultado: string, motivos: string[], portal: string }[]} candidaturas resultado de cada Tentativa da Etapa candidatura
  * @property {Record<string, unknown>[]} pistas
  * @property {Record<string, unknown>[]} descartes
@@ -36,6 +37,7 @@ const resultadoVazio = () => ({
   enviadas: 0,
   pendencias: 0,
   simuladas: 0,
+  jaInscritas: 0,
   candidaturas: [],
   pistas: [],
   descartes: [],
@@ -128,7 +130,7 @@ function formatarResumo(r, modo) {
     for (const falha of r.falhasCurriculo) linhas.push(`Falha ao gerar currículo para "${falha.titulo}": ${falha.erro}`);
   }
   if (r.candidaturas.length > 0) {
-    linhas.push(`Candidatura: ${r.enviadas} enviada(s), ${r.pendencias} pendência(s), ${r.simuladas} simulada(s)`);
+    linhas.push(`Candidatura: ${r.enviadas} enviada(s), ${r.pendencias} pendência(s), ${r.simuladas} simulada(s)${r.jaInscritas > 0 ? `, ${r.jaInscritas} já inscrita(s)` : ""}`);
     for (const c of r.candidaturas) linhas.push(`  - ${c.titulo} [${c.portal}] → ${c.resultado}${c.motivos.length > 0 ? ` (${c.motivos.join("; ")})` : ""}`);
   }
   for (const aviso of r.avisosPerfil) linhas.push(`Aviso do Perfil: ${aviso}`);
