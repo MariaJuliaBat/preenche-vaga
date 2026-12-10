@@ -10,13 +10,17 @@
     "test": "node --test \"tests/**/*.test.js\"",
     "pipeline": "node pipeline/cli.js",
     "agents:sync": "node scripts/sincronizar-agentes.js",
-    "dashboard": "node dashboard/server.js"
+    "dashboard": "node dashboard/server.js",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^9.0.0",
     "@types/chrome": "^0.3.7",
     "eslint": "^9.0.0",
     "globals": "^15.0.0",
+    "husky": "^9.1.7",
     "jsdom": "^25.0.0",
     "typescript": "^5.6.0"
   },
