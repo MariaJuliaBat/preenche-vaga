@@ -59,6 +59,17 @@ function coletar() {
     }
     return "";
   };
+  /** Rótulo de um <select> sem <label> ligado: o texto curto do irmão anterior (até 3 níveis acima), sem contar o próprio select. */
+  const perguntaDoSelect = (/** @type {any} */ el) => {
+    let atual = el;
+    for (let nivel = 0; atual && atual !== document.body && nivel < 3; nivel += 1, atual = atual.parentElement) {
+      for (let s = atual.previousElementSibling, k = 0; s && k < 2; s = s.previousElementSibling, k += 1) {
+        const t = limpar(s.textContent);
+        if (t.length >= 3 && t.length <= 80 && !s.querySelector("select")) return t;
+      }
+    }
+    return "";
+  };
   const rotuloVisivel = (/** @type {any} */ el) => [...(el.labels || [])].some(visivel);
 
   // coletar roda várias vezes na mesma página: as etiquetas da chamada anterior saem antes de etiquetar de novo.
@@ -89,7 +100,8 @@ function coletar() {
       textos: [...rotulos(el), ...aria(el), el.getAttribute("name") || "", el.id || "", el.getAttribute("placeholder") || ""],
       pergunta: tipo === "radio" || tipo === "checkbox"
         ? pergunta(el) || (tipo === "radio" ? perguntaDoGrupo(el, el.name ? [...document.querySelectorAll('input[type="radio"]')].filter((/** @type {any} */ r) => r.name === el.name) : [el]) : "")
-        : ["text", "textarea", "number", "tel", "email"].includes(tipo) && !rotulos(el).some(Boolean) && !aria(el).length ? perguntaDoCampo(el) : "", // pergunta num <p> acima do campo, sem <label>
+        : ["text", "textarea", "number", "tel", "email"].includes(tipo) && !rotulos(el).some(Boolean) && !aria(el).length ? perguntaDoCampo(el)
+          : tipo === "select" && !rotulos(el).some(Boolean) && !aria(el).length ? perguntaDoSelect(el) : "", // pergunta num <p> acima do campo, sem <label>
       grupo: tipo === "radio" ? String(el.name || `radio-${idx}`) : "",
       valorOpcao: tipo === "radio" || tipo === "checkbox" ? String(el.value || "") : "",
       rotuloProprio: tipo === "radio" || tipo === "checkbox" ? (rotulos(el)[0] || aria(el)[0] || String(el.value || "")) : "",
@@ -97,7 +109,10 @@ function coletar() {
       marcado: Boolean(el.checked),
       obrigatorio: Boolean(el.required) || el.getAttribute("aria-required") === "true" || el.closest('[role="radiogroup"]')?.getAttribute("aria-required") === "true",
       opcoes,
+      // Opção que a própria página já deixou marcada conta como escolha, MENOS a de espaço reservado ("Selecione", "Não Especificado").
       padraoDoSelect: tipo === "select" && el.selectedIndex >= 0 && Boolean(el.options[el.selectedIndex]?.defaultSelected) && el.value !== ""
+        && !/^(selecione|n[aã]o (especificad|informad)|escolha|--)/i.test(limpar(el.options[el.selectedIndex]?.textContent).normalize("NFD").replace(/[̀-ͯ]/g, "")),
+      accept: tipo === "file" ? String(el.accept || "") : "", // tipos aceitos: foto (image/*) não é o campo do currículo
     });
   }
 

@@ -182,8 +182,16 @@ function criarEtapaCandidatura(deps = {}) {
         const cv = cvDaVaga(config, vaga.url);
         try {
           pagina = await contexto.newPage();
-          await pagina.goto(vaga.url, { waitUntil: "domcontentloaded", timeout: 30000 });
-          await pagina.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+          // Uma segunda tentativa antes de desistir: LinkedIn e sites de empresa às vezes demoram ou recusam a primeira conexão.
+          const abrirVaga = async () => {
+            await pagina.goto(vaga.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+            await pagina.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+          };
+          await abrirVaga().catch(async (erro) => {
+            if (!/timeout|net::|navigation/i.test(String(erro?.message || ""))) throw erro;
+            avisar(`  Não abriu "${vaga.titulo}" de primeira; tentando de novo.`);
+            await abrirVaga();
+          });
           const hostDaVaga = new URL(vaga.url).hostname.toLowerCase();
           if (typeof pagina.url === "function" && ehTelaDeLogin(pagina.url())) {
             if (!visivel) {
@@ -199,7 +207,7 @@ function criarEtapaCandidatura(deps = {}) {
             await pagina.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
           }
           r = await candidatar(pagina, {
-            dados, perfil,
+            dados, perfil, aguardarPessoaMs: visivel && !config.dryRun ? 10 * 60 * 1000 : 0, // espera a pessoa em tela que só ela decide (nível de habilidade na Sólides)
             cvPath: cv,
             enviar: config.enviarCandidatura,
             dryRun: config.dryRun,
@@ -269,7 +277,9 @@ function criarEtapaCandidatura(deps = {}) {
           avisar(`Pendência em "${vaga.titulo}" [${portal ? PORTAIS[/** @type {keyof typeof PORTAIS} */ (portal)].nome : "formulário web"}]: ${motivos || "pendência"}.${onde ? ` Tela: ${onde}.` : ""}`);
         }
         const ehSolides = /(^|\.)solides\.com\.br$/.test(new URL(vaga.url).hostname.toLowerCase());
-        const aguardaRevisao = r.resultado === "pendencia" && !encerrada && visivel && !config.dryRun && (portal === "gupy" || ehSolides || /^LinkedIn: candidatura simplificada/.test(motivoReal)
+        // Aba que nem abriu (about:blank) ou que falhou ao carregar nunca fica: não há nada para revisar nela.
+        const abaVazia = /^(página não abriu|erro ao preencher)/.test(motivoReal) || String(typeof pagina?.url === "function" ? pagina.url() : "") === "about:blank";
+        const aguardaRevisao = r.resultado === "pendencia" && !encerrada && !abaVazia && visivel && !config.dryRun && (portal === "gupy" || ehSolides || /^LinkedIn: candidatura simplificada/.test(motivoReal)
           ? !/^vaga encerrada/.test(motivoReal) && (limite === 1 || abertasComPendencia < 3)
           : r.preenchidos > 0 && !SEM_REVISAO.test(motivoReal));
         if (aguardaRevisao) abertasComPendencia += 1;

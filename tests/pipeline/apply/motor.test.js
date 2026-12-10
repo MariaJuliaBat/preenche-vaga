@@ -405,6 +405,53 @@ test("LinkedIn: só 'Candidatura simplificada' não é clicada e vira Pendência
   } finally { await navegador.close(); }
 });
 
+test("campo de foto (só imagem) não recebe o PDF: o currículo vai no campo que aceita PDF, mesmo sem rótulo", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<form><input id="foto" type="file" accept="image/png, image/jpeg" style="display:none"><input id="cv" type="file" accept="application/pdf,.pdf" style="display:none"></form>`;
+  await comPagina(html, async (pagina) => {
+    const opcoes = OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true });
+    await candidatarNaPagina(pagina, opcoes);
+    assert.strictEqual(await pagina.locator("#cv").evaluate((el) => el.files[0]?.name), path.basename(opcoes.cvPath));
+    assert.strictEqual(await pagina.locator("#foto").evaluate((el) => el.files.length), 0);
+  });
+});
+
+test("select sem <label> usa o texto vizinho como pergunta e o padrão 'Não Especificado' não conta como escolha", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<form><div><span>Sexo</span><select id="sexo"><option value="0" selected>Não Especificado</option><option value="1">Masculino</option><option value="2">Feminino</option></select></div>
+    <div><span>Estado civil</span><select id="civil"><option value="0" selected>Não Especificado</option><option value="1">Solteiro(a)</option></select></div>
+    <div><span>Cor ou raça</span><select id="raca"><option value="">Selecione</option><option value="1">Branca</option><option value="2">Parda</option></select></div></form>`;
+  await comPagina(html, async (pagina) => {
+    await candidatarNaPagina(pagina, OPCOES({ dados: { ...DADOS_GENERICOS, autodeclaracao: "Parda" }, enviar: false, generico: true }));
+    assert.strictEqual(await pagina.locator("#sexo").inputValue(), "2"); // Feminino (DADOS.genero)
+    assert.strictEqual(await pagina.locator("#raca").inputValue(), "2"); // Parda
+    assert.strictEqual(await pagina.locator("#civil").inputValue(), "0"); // sem dado de estado civil: não chuta
+  });
+});
+
+test("Sólides: habilidades sem nível — sem espera vira Pendência com a lista; com espera, continua sozinho quando a pessoa marca", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const grupo = (n, nome) => `<fieldset><legend>${nome}</legend>${["Nenhum", "Básico", "Intermediário", "Avançado"].map((r) => `<label><input type="radio" name="${n}"> ${r}</label>`).join("")}</fieldset>`;
+  const html = `<form>${grupo("py", "Python")}${grupo("com", "Comunicação")}</form><script>setTimeout(() => { for (const n of ["py", "com"]) document.querySelector('[name="' + n + '"]').click(); }, 1500);</script>`;
+  const perfil = { formacao: [], experiencias: [], habilidades: { tecnicas: [], ferramentas: [], idiomas: [] } };
+  const rodar = async (esperaMs) => {
+    const { chromium } = require("playwright-core");
+    let navegador;
+    for (const channel of ["chrome", "msedge"]) { try { navegador = await chromium.launch({ channel }); break; } catch { /* próximo */ } }
+    try {
+      const pagina = await navegador.newPage();
+      await pagina.route("https://perfil.vagas.solides.com.br/**", (rota) => rota.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
+      await pagina.goto("https://perfil.vagas.solides.com.br/curriculo?aba=habilidades");
+      return await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, perfil, enviar: false, generico: true, dominiosPermitidos: ["vagas.solides.com.br"], aguardarPessoaMs: esperaMs }));
+    } finally { await navegador.close(); }
+  };
+  const semEspera = await rodar(0);
+  assert.strictEqual(semEspera.motivos[0].motivo, "nível de habilidade pedido pela vaga (eliminatório): defina você");
+  assert.match(semEspera.motivos[0].campo, /Python, Comunicação/);
+  const comEspera = await rodar(10000);
+  assert.strictEqual(comEspera.motivos[0].motivo, "envio desligado (AUTO_SUBMIT=false)"); // seguiu depois de marcar
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {
