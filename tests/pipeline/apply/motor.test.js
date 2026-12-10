@@ -390,6 +390,21 @@ test("InfoJobs: telefone com DDD separado e data de nascimento em três caixas r
   });
 });
 
+test("LinkedIn: só 'Candidatura simplificada' não é clicada e vira Pendência com o motivo certo (não 'envio desligado')", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const { chromium } = require("playwright-core");
+  let navegador;
+  for (const channel of ["chrome", "msedge"]) { try { navegador = await chromium.launch({ channel }); break; } catch { /* próximo */ } }
+  try {
+    const pagina = await navegador.newPage();
+    await pagina.route("https://www.linkedin.com/**", (rota) => rota.fulfill({ contentType: "text/html; charset=utf-8", body: `<main><h1>Vaga</h1><button type="button" id="s">Candidatura simplificada</button><button type="button">Salvar</button><script>document.getElementById("s").onclick = () => { window.__clicou = true; };</script></main>` }));
+    await pagina.goto("https://www.linkedin.com/jobs/view/1/");
+    const r = await candidatarNaPagina(pagina, OPCOES({ dados: DADOS_GENERICOS, enviar: false, generico: true, dominiosPermitidos: ["linkedin.com"] }));
+    assert.match(r.motivos[0].motivo, /LinkedIn: candidatura simplificada é por sua conta/);
+    assert.strictEqual(await pagina.evaluate(() => globalThis.__clicou), undefined);
+  } finally { await navegador.close(); }
+});
+
 test("genérico: sem o modo, domínio fora da lista continua recusado; com ele, preenche mas nunca envia fora da lista", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(VAGA_COM_BOTAO(`<a href="#" data-abre>Candidatar-se</a>`), async (pagina) => {
