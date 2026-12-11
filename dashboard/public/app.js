@@ -82,6 +82,10 @@ async function atualizarEstado() {
     const total = Object.values(estado.contagens).reduce((a, b) => a + b, 0);
     $("contagem-auditoria").textContent = total > 0 ? String(total) : "";
     mostrarCota(estado);
+    $("kpi-vagas").textContent = String(estado.cota.total ?? 0);
+    $("kpi-df").textContent = estado.cota.semLote ? "—" : `${estado.cota.percentual}%`;
+    $("kpi-pendencias").textContent = String(estado.contagens.pendencias ?? 0);
+    $("modo").classList.toggle("ligado", Boolean(estado.modo.autoSubmit));
     $("assistente-aviso").hidden = Boolean(estado.assistente?.disponivel);
     $("assistente-enviar").disabled = assistenteOcupado || !estado.assistente?.disponivel;
     mostrarExecucao(estado.execucao);
