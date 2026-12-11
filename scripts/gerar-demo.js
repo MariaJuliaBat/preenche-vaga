@@ -48,7 +48,7 @@ function gerarDemo(destino) {
   html = trocar(html, '<script src="/app.js"></script>', '<script src="shim.js"></script>\n  <script src="app.js"></script>', "index.html");
   html = trocar(html, "<title>Pipeline · Dashboard</title>", "<title>Pipeline · Demonstração (dados fictícios)</title>", "index.html");
   html = trocar(html, "<body>", `<body>
-  <p role="note" style="margin:0;padding:.6rem 1rem;background:#fff4d6;color:#4a3b00;border-bottom:1px solid #e0c866;font-size:.9rem">
+  <p role="note" class="aviso-demo">
     <strong>Demonstração somente leitura, com dados fictícios.</strong> Os botões não executam nada: o robô real roda no computador da candidata, em <code>127.0.0.1</code>, e nunca envia candidatura sem decisão dela.
     <a href="${REPO}">Código no GitHub</a>
   </p>`, "index.html");

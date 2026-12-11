@@ -2,7 +2,7 @@ const js = require("@eslint/js");
 const globals = require("globals");
 
 module.exports = [
-  { ignores: ["node_modules/", "dist/", "paginas-teste/"] },
+  { ignores: ["node_modules/", "dist/", "paginas-teste/", "_site/"] },
   js.configs.recommended,
   {
     // Scripts da extensão: rodam no navegador, são scripts clássicos (não módulos).
