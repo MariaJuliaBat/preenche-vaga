@@ -1,0 +1,16 @@
+{
+  "modo": { "autoSubmit": false },
+  "cota": { "semLote": false, "total": 6, "emDF": 4, "remotas": 2, "percentual": 67, "cotaNecessaria": 3, "atingida": true, "meta": 0.5 },
+  "loteGeradoEm": "2026-12-10T14:30:00.000Z",
+  "lote": [
+    { "titulo": "Estágio em Desenvolvimento Backend (Node.js)", "empresa": "Empresa Alfa (fictícia)", "url": "https://exemplo.test/vaga/1", "ehVagaDF": true, "pontos": 92 },
+    { "titulo": "Estágio em Qualidade de Software (QA)", "empresa": "Empresa Beta (fictícia)", "url": "https://exemplo.test/vaga/2", "ehVagaDF": true, "pontos": 85 },
+    { "titulo": "Desenvolvedor(a) Júnior Full Stack", "empresa": "Empresa Gama (fictícia)", "url": "https://exemplo.test/vaga/3", "ehVagaDF": true, "pontos": 78 },
+    { "titulo": "Estágio em Dados e Automação", "empresa": "Empresa Delta (fictícia)", "url": "https://exemplo.test/vaga/4", "ehVagaDF": true, "pontos": 74 },
+    { "titulo": "Estágio em Front-end (React)", "empresa": "Empresa Épsilon (fictícia)", "url": "https://exemplo.test/vaga/5", "ehVagaDF": false, "pontos": 70 },
+    { "titulo": "Analista de Suporte Júnior", "empresa": "Empresa Zeta (fictícia)", "url": "https://exemplo.test/vaga/6", "ehVagaDF": false, "pontos": 61 }
+  ],
+  "contagens": { "pendencias": 3, "pistas": 2, "descartes": 5 },
+  "execucao": { "rodando": false, "etapa": null, "dryRun": true, "inicio": null, "fim": null, "codigo": null, "linhas": [] },
+  "assistente": { "disponivel": true }
+}
