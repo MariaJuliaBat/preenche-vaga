@@ -7,18 +7,30 @@
   <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
-  <header class="topo">
-    <h1>Pipeline de Candidatura</h1>
-    <span id="modo" class="selo"></span>
-  </header>
+<div class="app">
+  <aside class="lateral">
+    <div class="marca">
+      <span class="logo" aria-hidden="true"></span>
+      <div><strong>Preenche Vaga</strong><small>Pipeline de candidatura</small></div>
+    </div>
+    <nav class="abas" role="tablist" aria-label="Seções">
+      <button role="tab" data-aba="operar" aria-selected="true">Operar</button>
+      <button role="tab" data-aba="cota" aria-selected="false">Cota DF</button>
+      <button role="tab" data-aba="curriculos" aria-selected="false">Currículos</button>
+      <button role="tab" data-aba="assistente" aria-selected="false">Assistente IA</button>
+      <button role="tab" data-aba="auditoria" aria-selected="false">Auditoria <span id="contagem-auditoria" class="contagem"></span></button>
+    </nav>
+    <div class="lateral-rodape">
+      <span id="modo" class="selo"></span>
+      <p>O robô preenche. <strong>Você revisa e decide</strong> quando enviar.</p>
+    </div>
+  </aside>
 
-  <nav class="abas" role="tablist">
-    <button role="tab" data-aba="operar" aria-selected="true">Operar</button>
-    <button role="tab" data-aba="cota" aria-selected="false">Cota DF</button>
-    <button role="tab" data-aba="curriculos" aria-selected="false">Currículos</button>
-    <button role="tab" data-aba="assistente" aria-selected="false">Assistente IA</button>
-    <button role="tab" data-aba="auditoria" aria-selected="false">Auditoria <span id="contagem-auditoria" class="contagem"></span></button>
-  </nav>
+  <div class="conteudo">
+  <header class="topo">
+    <h1>Painel de candidaturas</h1>
+    <p class="subtitulo">Busque vagas, gere o currículo sob medida e preencha os formulários, sempre com você no controle.</p>
+  </header>
 
   <main>
     <section id="aba-operar" class="painel">
@@ -152,6 +164,8 @@
       </div>
     </section>
   </main>
+  </div>
+</div>
   <script src="/app.js"></script>
 </body>
 </html>

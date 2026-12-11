@@ -56,7 +56,7 @@ function mostrarCota(estado) {
     barra.classList.toggle("abaixo", !ok);
     $("cota-legenda").textContent = `A linha marca a meta de 50%. Lote gerado em ${formatarData(loteGeradoEm)}.`;
   }
-  $("lote").replaceChildren(...lote.map((v) => el("li", {}, el("span", { texto: `${v.titulo}${v.empresa ? ` (${v.empresa})` : ""}` }), el("span", { classe: "etiqueta", texto: `${v.ehVagaDF ? "Brasília - DF" : "Remota"} · ${v.pontos} pts` }))));
+  $("lote").replaceChildren(...lote.map((v) => el("li", {}, el("span", { texto: `${v.titulo}${v.empresa ? ` (${v.empresa})` : ""}` }), el("span", { classe: `etiqueta ${v.ehVagaDF ? "df" : "remota"}`, texto: `${v.ehVagaDF ? "Brasília - DF" : "Remota"} · ${v.pontos} pts` }))));
 }
 
 function mostrarExecucao(exec) {
