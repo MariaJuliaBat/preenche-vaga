@@ -1,0 +1,10 @@
+{
+  "existe": true,
+  "total": 3,
+  "porMotivo": { "pergunta aberta sem resposta segura": 1, "CAPTCHA": 1, "login necessário": 1 },
+  "registros": [
+    { "data": "2026-12-10T15:02:00.000Z", "titulo": "Estágio em Desenvolvimento Backend (Node.js)", "url": "https://exemplo.test/vaga/1", "motivo": "pergunta aberta sem resposta segura", "detalhe": "Por que você quer trabalhar aqui?", "fonte": "gupy" },
+    { "data": "2026-12-10T14:58:00.000Z", "titulo": "Estágio em Qualidade de Software (QA)", "url": "https://exemplo.test/vaga/2", "motivo": "CAPTCHA", "detalhe": "o robô parou e deixou a aba aberta para a pessoa", "fonte": "infojobs" },
+    { "data": "2026-12-10T14:51:00.000Z", "titulo": "Desenvolvedor(a) Júnior Full Stack", "url": "https://exemplo.test/vaga/3", "motivo": "login necessário", "detalhe": "sessão expirada", "fonte": "solides" }
+  ]
+}
