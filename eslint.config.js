@@ -27,7 +27,7 @@ module.exports = [
   },
   {
     // Front-end do Dashboard: script clássico no navegador.
-    files: ["dashboard/public/**/*.js"],
+    files: ["dashboard/public/**/*.js", "demo-publica/*.js"],
     languageOptions: { sourceType: "script", globals: globals.browser }
   }
 ];

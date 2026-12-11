@@ -1,0 +1,9 @@
+{
+  "existe": true,
+  "total": 2,
+  "porMotivo": { "sem link individual": 1, "sem data confirmada": 1 },
+  "registros": [
+    { "data": "2026-12-10T14:31:00.000Z", "titulo": "Estágio em Infraestrutura", "url": "https://exemplo.test/vaga/7", "motivo": "sem link individual", "detalhe": "a página lista várias vagas juntas", "fonte": "linkedin" },
+    { "data": "2026-12-10T14:30:00.000Z", "titulo": "Estágio em Suporte Técnico", "url": "https://exemplo.test/vaga/8", "motivo": "sem data confirmada", "detalhe": "não dá para saber se a vaga ainda está aberta", "fonte": "infojobs" }
+  ]
+}

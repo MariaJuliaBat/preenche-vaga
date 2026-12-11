@@ -23,6 +23,7 @@ candidaturas, e só com `AUTO_SUBMIT=true` fora do `--dry-run`. Specs: docs/spec
 - pipeline/rag/ e pipeline/agente/ — RAG próprio e Agente Assistente (Gemini; só lê e sugere, nunca envia). Specs: docs/specs/agente-e-rag.md
 - agente-adk/ — porte do agente em Google ADK (package.json próprio); n8n/ — documentação do fluxo equivalente
 - dashboard/ — tela local (127.0.0.1) que opera o pipeline, mostra os PDFs, a Cota DF e a auditoria. Só lê output/ e chama a CLI (radar, cv, candidatura e login); candidatura começa sempre em `--dry-run` e exige confirmação explícita para desligá-lo; a regra de envio fica na CLI (`AUTO_SUBMIT`), nunca na tela. Spec: docs/specs/dashboard.md
+- demo-publica/ + scripts/gerar-demo.js — demo pública (GitHub Pages, workflow pages.yml): o front real do dashboard com `shim.js` e JSONs 100% fictícios; só leitura, nada executa. Gerada a cada deploy, nunca commitada
 - paginas-teste/ — formulários falsos para testar sem usar sites reais
 
 ## Convenções

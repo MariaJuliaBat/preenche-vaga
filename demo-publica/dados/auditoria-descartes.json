@@ -1,0 +1,12 @@
+{
+  "existe": true,
+  "total": 5,
+  "porMotivo": { "exige experiência de 3+ anos": 2, "fora da área de TI": 2, "vaga encerrada": 1 },
+  "registros": [
+    { "data": "2026-12-10T14:29:00.000Z", "titulo": "Desenvolvedor(a) Pleno Java", "url": "https://exemplo.test/vaga/9", "motivo": "exige experiência de 3+ anos", "detalhe": "", "fonte": "gupy" },
+    { "data": "2026-12-10T14:29:00.000Z", "titulo": "Analista de Dados Sênior", "url": "https://exemplo.test/vaga/10", "motivo": "exige experiência de 3+ anos", "detalhe": "", "fonte": "linkedin" },
+    { "data": "2026-12-10T14:28:00.000Z", "titulo": "Assistente Administrativo", "url": "https://exemplo.test/vaga/11", "motivo": "fora da área de TI", "detalhe": "", "fonte": "infojobs" },
+    { "data": "2026-12-10T14:28:00.000Z", "titulo": "Vendedor(a) Interno", "url": "https://exemplo.test/vaga/12", "motivo": "fora da área de TI", "detalhe": "", "fonte": "solides" },
+    { "data": "2026-12-10T14:27:00.000Z", "titulo": "Estágio em Marketing Digital", "url": "https://exemplo.test/vaga/13", "motivo": "vaga encerrada", "detalhe": "", "fonte": "gupy" }
+  ]
+}

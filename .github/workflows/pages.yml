@@ -1,0 +1,42 @@
+name: Demo (GitHub Pages)
+
+# Publica a demonstração com dados fictícios (demo-publica/ + o front de dashboard/public/).
+# O Dashboard real roda só em 127.0.0.1; nada de output/, secrets/ ou currículo real entra aqui.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "demo-publica/**"
+      - "dashboard/public/**"
+      - "scripts/gerar-demo.js"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: publicar demo
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/gerar-demo.js _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
