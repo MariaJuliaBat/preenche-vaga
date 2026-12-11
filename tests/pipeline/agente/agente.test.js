@@ -137,3 +137,23 @@ test("Gemini: o pedido leva a chave no cabeçalho, systemInstruction, tools e re
   const ruim = criarClienteGemini({ apiKey: "SEGREDO-XYZ", fetchImpl: async () => ({ ok: false, status: 429 }) });
   await assert.rejects(() => ruim.gerar({ systemInstruction: "s", contents: [] }), (e) => /429/.test(e.message) && !e.message.includes("SEGREDO"));
 });
+
+test("Log: cada tool call é registrada com ferramenta, argumentos, resultado resumido e duração; log com defeito não derruba o Agente", async () => {
+  const linhas = [];
+  const cliente = clienteFalso({ roteiro: [[chunk({ functionCall: { name: "consultar_base_pessoal", args: { consulta: "automação" } } })], [chunk({ text: "ok" })]] });
+  const r = await criarAgente({ cliente, ferramentas: ferramentas(), registrar: (l) => linhas.push(l) }).executar({ pergunta: "o que fiz?" });
+  assert.strictEqual(r.ok, true);
+  const chamada = linhas.find((l) => l.tipo === "tool_call");
+  assert.strictEqual(chamada.ferramenta, "consultar_base_pessoal");
+  assert.deepStrictEqual(chamada.args, { consulta: "automação" });
+  assert.strictEqual(chamada.ok, true);
+  assert.match(chamada.resultado, /"trechos":\d+/);
+  assert.doesNotMatch(chamada.resultado, /Playwright/); // o texto da base pessoal não vai para o log
+  assert.strictEqual(typeof chamada.duracaoMs, "number");
+  const resumo = linhas.find((l) => l.tipo === "execucao");
+  assert.deepStrictEqual([resumo.ok, resumo.passos], [true, 2]);
+
+  const cliente2 = clienteFalso({ roteiro: [[chunk({ text: "oi" })]] });
+  const r2 = await criarAgente({ cliente: cliente2, ferramentas: ferramentas(), registrar: () => { throw new Error("disco cheio"); } }).executar({ pergunta: "oi" });
+  assert.strictEqual(r2.ok, true);
+});
