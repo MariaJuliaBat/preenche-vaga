@@ -1,6 +1,6 @@
 name: Claude Review
 
-# Agente de revisão: comenta em todo PR. Precisa do segredo ANTHROPIC_API_KEY (Settings > Secrets > Actions)
+# Agente de revisão: comenta em todo PR. Usa a assinatura do Claude: segredo CLAUDE_CODE_OAUTH_TOKEN (gerado com `claude setup-token`)
 # e do GitHub App do Claude instalado no repositório.
 on:
   pull_request:
@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 1
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           track_progress: true
           prompt: |
             REPO: ${{ github.repository }}  PR: ${{ github.event.pull_request.number }}
