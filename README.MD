@@ -7,6 +7,24 @@ uma única vez e completa esses formulários automaticamente em poucos segundos.
 A pessoa continua no controle: revisa tudo e decide quando enviar.
 Assim, ela consegue se candidatar a mais vagas, com menos cansaço e menos erros de digitação.
 
+**Demonstração online (dados fictícios, somente leitura):** https://mariajuliabat.github.io/preenche-vaga/
+· **Decisões de arquitetura:** [`docs/adr/`](docs/adr/README.md)
+· **Escopo e os 4 estágios de maturidade:** [`docs/escopo-projeto-final.md`](docs/escopo-projeto-final.md)
+
+## Por que este projeto existe
+
+O mercado de TI cresceu, e a concorrência por estágio e vaga júnior também. Candidatar-se é um trabalho em si:
+
+- Uma candidatura leva de **15 a 20 minutos** quando é a primeira vez que se entra naquele site.
+- Cheguei a me candidatar a **10 vagas por dia**, o que levava **no mínimo 2 horas**. Boa parte do tempo ia em buscar a vaga e conferir se ela combina com o meu perfil, e o resto em formulários repetitivos e chatos.
+- No fim, muitas vezes nenhuma entrevista. Fazer isso todo dia e não ser chamada frustra, e mexeu com o meu emocional a ponto de eu pensar em desistir da área.
+
+O Preenche Vaga nasceu para tirar de mim a parte mecânica e desgastante: achar as vagas, adaptar o currículo e preencher os formulários. A decisão de enviar continua minha, e o robô nunca inventa um fato sobre mim.
+
+> Os tempos acima são da minha experiência, medidos à mão. Ainda não medi quanto tempo o robô economiza: esse número entra aqui quando eu cronometrar.
+
+## O que é
+
 O projeto tem **quatro partes**, que se complementam:
 
 | Parte | O que faz | Pode enviar candidatura? |
