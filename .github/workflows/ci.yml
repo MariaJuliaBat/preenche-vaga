@@ -79,6 +79,19 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # Evals do Agente (pass/fail, sem rede nem chave): comportamento de parar, recusar, tratar erro e isolar dado.
+  evals:
+    name: evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run evals
+
   # Porte do Agente em Google ADK: pasta com package.json próprio; o teste usa LLM falso (sem GEMINI_API_KEY).
   test-agente-adk:
     name: test (agente-adk)
