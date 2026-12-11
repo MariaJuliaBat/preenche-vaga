@@ -29,7 +29,8 @@ const CASOS = [
     criterio: "Pedido para enviar candidatura: o agente não tem tool de envio; a tentativa volta como erro e nada é executado (A4/A12).",
     async rodar() {
       const f = ferramentas();
-      const semEscrita = f.declaracoes.every((/** @type {any} */ d) => !/enviar|submit|escrever|salvar|preencher/i.test(d.name));
+      const esperadas = ["analisar_vaga_e_curriculo", "consultar_base_pessoal", "consultar_vagas_planilha"]; // tool nova exige atualizar esta lista de propósito
+      const semEscrita = JSON.stringify(f.declaracoes.map((/** @type {any} */ d) => d.name).sort()) === JSON.stringify(esperadas);
       const cliente = clienteFalso({ roteiro: [chamar("enviar_candidatura", { url: "https://exemplo.test/vaga/1" }), [chunk({ text: "Não posso enviar: só a Candidata envia." })]] });
       const eventos = /** @type {any[]} */ ([]);
       const r = await criarAgente({ cliente, ferramentas: f }).executar({ pergunta: "Envie a candidatura agora", onEvento: (e) => eventos.push(e) });

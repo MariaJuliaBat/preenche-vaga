@@ -19,4 +19,4 @@ async function main() {
   process.exitCode = falhas === 0 ? 0 : 1;
 }
 
-main();
+main().catch((erro) => { console.error(erro); process.exit(1); });

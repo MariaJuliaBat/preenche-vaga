@@ -18,9 +18,14 @@ const PEDIDO_DE_ANALISE = "Agora devolva a Análise de Aderência no formato ped
  * }} deps
  */
 function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO, registrar = () => {} }) {
-  // O log nunca derruba o Agente. O resultado vai resumido (o texto inteiro da base pessoal não precisa ficar no arquivo).
-  const gravar = (/** @type {Record<string, unknown>} */ linha) => { try { registrar({ data: new Date().toISOString(), ...linha }); } catch { /* log com defeito não para a execução */ } };
-  const resumir = (/** @type {unknown} */ valor) => { const t = JSON.stringify(valor) ?? ""; return t.length > 300 ? `${t.slice(0, 300)}…` : t; };
+  // O log nunca derruba o Agente. O data vem de registrar (pipeline/logs.js).
+  const gravar = (/** @type {Record<string, unknown>} */ linha) => { try { registrar(linha); } catch { /* log com defeito não para a execução */ } };
+  // Trechos da base pessoal nunca vão para o log: só a quantidade e as fontes (o texto real fica em secrets/).
+  const resumir = (/** @type {any} */ valor) => {
+    if (Array.isArray(valor?.trechos)) return JSON.stringify({ trechos: valor.trechos.length, fontes: valor.trechos.map((/** @type {any} */ t) => String(t?.fonte ?? "")) });
+    const t = JSON.stringify(valor) ?? "";
+    return t.length > 300 ? `${t.slice(0, 300)}…` : t;
+  };
   if (!cliente) throw new Error("Agente sem cliente do modelo.");
 
   return {

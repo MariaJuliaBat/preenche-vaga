@@ -147,7 +147,8 @@ test("Log: cada tool call é registrada com ferramenta, argumentos, resultado re
   assert.strictEqual(chamada.ferramenta, "consultar_base_pessoal");
   assert.deepStrictEqual(chamada.args, { consulta: "automação" });
   assert.strictEqual(chamada.ok, true);
-  assert.match(chamada.resultado, /Playwright/);
+  assert.match(chamada.resultado, /"trechos":\d+/);
+  assert.doesNotMatch(chamada.resultado, /Playwright/); // o texto da base pessoal não vai para o log
   assert.strictEqual(typeof chamada.duracaoMs, "number");
   const resumo = linhas.find((l) => l.tipo === "execucao");
   assert.deepStrictEqual([resumo.ok, resumo.passos], [true, 2]);
