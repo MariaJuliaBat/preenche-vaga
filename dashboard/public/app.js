@@ -169,7 +169,7 @@ let logAtual = "pendencias";
 let dadosDoLog = { registros: [], porMotivo: {}, existe: false };
 let motivoAtivo = null;
 const AVISOS = {
-  pendencias: "Candidaturas pausadas para você resolver (login, CAPTCHA, pergunta sem resposta segura). A Etapa candidatura ainda é futura, então esta lista fica vazia por enquanto.",
+  pendencias: "Candidaturas pausadas para você resolver (login, CAPTCHA, pergunta sem resposta segura).",
   pistas: "Vagas promissoras sem link individual ou sem data confirmada, para revisão manual.",
   descartes: "Vagas recusadas pelo Radar, cada uma com o motivo."
 };
