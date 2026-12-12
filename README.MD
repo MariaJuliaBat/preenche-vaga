@@ -41,6 +41,39 @@ Radar ──► Currículo sob medida ──► Candidatura
 Dashboard: lê output/ e chama a CLI    Extensão: independente, só preenche
 ```
 
+## Arquitetura
+
+```mermaid
+flowchart LR
+    subgraph Front["Frontend (local, 127.0.0.1)"]
+        UI["Dashboard<br/>dashboard/public"]
+        EXT["Extensão Chrome<br/>popup + content"]
+    end
+    subgraph Back["Backend (Node.js)"]
+        API["API do Dashboard<br/>dashboard/server.js<br/>valida Host, Origin e entrada"]
+        CLI["Pipeline CLI<br/>radar, perfil, currículo, candidatura"]
+        subgraph Ag["Agente (só lê)"]
+            LOOP["Laço do agente<br/>máx. 5 passos"]
+            T1["consultar_base_pessoal (RAG)"]
+            T2["consultar_vagas_planilha"]
+            T3["analisar_vaga_e_curriculo"]
+        end
+    end
+    LLM["Gemini API<br/>chave só no .env do backend"]
+    DADOS[("Dados: output/ + Google Sheets<br/>secrets/ fora do Git")]
+    UI -->|"/api/..."| API
+    API -->|"--dry-run por padrão"| CLI
+    API -->|"SSE"| LOOP
+    LOOP <-->|"tool call / resultado"| LLM
+    LOOP --> T1 & T2 & T3
+    T1 & T2 & T3 --> DADOS
+    CLI --> DADOS
+    EXT -. "preenche, nunca envia" .-> Site["Site de vagas"]
+    CLI -. "envia só com AUTO_SUBMIT=true" .-> Site
+```
+
+O navegador nunca fala com o Gemini: quem chama o modelo é o backend, e a chave fica só no `.env`. Cada chamada de ferramenta é registrada em log (ferramenta, argumentos, resultado e duração).
+
 ## Regras que valem para tudo
 
 - **Nada é enviado por acidente.** `AUTO_SUBMIT=false` é o padrão. `--dry-run` sempre vence: não envia e não escreve na planilha.
@@ -248,3 +281,27 @@ Regras do repositório: nunca commitar currículo real, CPF ou credenciais; test
 ## 6. Privacidade e responsabilidade
 
 Tudo roda na sua máquina. O que vai para o Google é a leitura do seu Doc e a escrita na sua planilha, pela sua própria conta de serviço, e, **só se você ativar o Assistente IA**, o texto das perguntas, os trechos da base de conhecimento, o Perfil sem contatos e a descrição da vaga enviados à API do Gemini. CPF, nascimento e dados de `dados-complementares` nunca entram. Respeitar os termos de uso de cada site de vagas é responsabilidade sua: automatize só onde você se sente segura, e prefira o `--dry-run` até confiar no resultado.
+
+## 7. Custo estimado por mês
+
+| Item | Custo | Observação |
+|---|---|---|
+| Pipeline (Radar, currículo, candidatura) | R$ 0 | Determinístico, não usa LLM |
+| Dashboard e extensão | R$ 0 | Rodam na sua máquina |
+| Demo pública (GitHub Pages) e CI (GitHub Actions) | R$ 0 | Repositório público |
+| Google Docs e Sheets (APIs) | R$ 0 | Dentro da cota gratuita para uso pessoal |
+| Agente de revisão do PR (Claude Code Action) | R$ 0 extra | Usa a assinatura do Claude que já existe, sem chave de API paga |
+| Assistente IA (Gemini) | **a confirmar** | Opcional. No nível gratuito da API do Google o custo é zero enquanto a cota bastar; acima disso é cobrado por token. Confira o plano da sua conta antes de usar muito |
+
+Total no uso normal, sem o Assistente IA: **R$ 0 por mês**. Os valores do Gemini mudam: este README não fixa preço para não ficar desatualizado.
+
+## 8. Quem fez o quê
+
+Projeto individual.
+
+| Parte | Responsável |
+|---|---|
+| Problema, escopo, specs, decisões (ADRs), frontend, backend, pipeline e agente | Maria Júlia Batista ([@MariaJuliaBat](https://github.com/MariaJuliaBat)) |
+| Par de programação e revisão | Claude Code (escreve com a autora, que revisa e responde cada comentário) e Claude Code Action (comenta em todo PR) |
+
+O histórico de PRs mostra o projeto sendo construído por etapas: extensão, pipeline, dashboard, agente e RAG, harness (Husky, commitlint, CI) e demo pública.
