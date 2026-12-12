@@ -62,7 +62,7 @@ O sistema passa a **decidir quais ferramentas chamar**. Especificação: `docs/s
 | **Structured Output** | `pipeline/agente/analise.js`: `responseSchema` do Gemini + validação Zod; score, pontos fortes, lacunas e rascunho de resposta | `analise.test.js` (A6, A7) |
 | **Streaming** | SSE em `POST /api/assistente` (`dashboard/server.js`) e aba **Assistente IA** mostrando texto e ferramentas em tempo real | `tests/dashboard/assistente.test.js` (S1 a S5) |
 | **RAG próprio** | `pipeline/rag/`: chunking, embedding (Gemini ou local) com cache por hash, retrieval por cosseno | `tests/pipeline/rag/rag.test.js` (R1 a R9) |
-| **Fluxo n8n** | Mesma arquitetura em nós visuais: `n8n/README.md` | (documentado; exportar o JSON) |
+| **Fluxo n8n** | Mesma arquitetura em nós visuais: `n8n/README.md` | `n8n/assistente-de-candidatura.workflow.json` |
 | **Porte Google ADK** | `agente-adk/`: `LlmAgent` + `FunctionTool` embrulhando as mesmas ferramentas | `agente-adk/test/agente.test.js` (P1, P2) |
 
 Decisões de projeto:
@@ -147,6 +147,6 @@ Demonstração sugerida (5 minutos): (1) rodar `npm test`; (2) abrir o Dashboard
 | Agente funcional | `pipeline/agente/` |
 | Aba Assistente IA | `dashboard/server.js`, `dashboard/public/` |
 | Porte Google ADK | `agente-adk/` |
-| Fluxo n8n | `n8n/README.md` (JSON exportado: a salvar) |
+| Fluxo n8n | `n8n/README.md` + `n8n/assistente-de-candidatura.workflow.json` |
 | Este documento | `docs/escopo-projeto-final.md` |
 | CI/CD | `.github/workflows/ci.yml` |
