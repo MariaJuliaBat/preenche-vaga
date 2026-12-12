@@ -11,17 +11,29 @@ Assim, ela consegue se candidatar a mais vagas, com menos cansaço e menos erros
 · **Decisões de arquitetura:** [`docs/adr/`](docs/adr/README.md)
 · **Escopo e os 4 estágios de maturidade:** [`docs/escopo-projeto-final.md`](docs/escopo-projeto-final.md)
 
+![Demonstração do Dashboard: Operar, Candidatar em simulação, Cota DF, Currículos, Assistente IA e Auditoria](docs/img/demo.gif)
+
+_O GIF mostra a demo pública, com dados fictícios e somente leitura._
+
 ## Por que este projeto existe
 
-O mercado de TI cresceu, e a concorrência por estágio e vaga júnior também. Candidatar-se é um trabalho em si:
+O mercado de TI cresceu, e a concorrência por estágio e vaga júnior também. Candidatar-se é um trabalho em si.
 
-- Uma candidatura leva de **15 a 20 minutos** quando é a primeira vez que se entra naquele site.
-- Cheguei a me candidatar a **10 vagas por dia**, o que levava **no mínimo 2 horas**. Boa parte do tempo ia em buscar a vaga e conferir se ela combina com o meu perfil, e o resto em formulários repetitivos e chatos.
-- No fim, muitas vezes nenhuma entrevista. Fazer isso todo dia e não ser chamada frustra, e mexeu com o meu emocional a ponto de eu pensar em desistir da área.
+Cronometrei à mão quanto custa uma candidatura:
+
+| Situação | Tempo por vaga |
+|---|---|
+| Site novo (primeira vez naquele site) | **15 min** |
+| Site em que meus dados já estão salvos | **7 min** |
+| Currículo sob medida para a vaga (um novo para cada vaga) | **no mínimo mais 10 min** |
+
+Ou seja, cada vaga custava de **17 a 25 minutos** só de formulário e currículo, fora o tempo de buscar a vaga e conferir se ela combina com o meu perfil. Cheguei a me candidatar a **10 vagas por dia**, o que levava **no mínimo 2 horas**. No fim, muitas vezes nenhuma entrevista. Fazer isso todo dia e não ser chamada frustra, e mexeu com o meu emocional a ponto de eu pensar em desistir da área.
+
+**Com o robô (medido em 12/12/2026, em simulação):** o preenchimento de **1 vaga levou 13 s** e o de **3 vagas, 28 s** (cerca de **9 s por vaga**), contando da abertura do navegador até a última vaga simulada. Isso inclui só o preenchimento do formulário até o ponto de envio: o PDF do currículo já estava gerado, e o tempo de **eu revisar e enviar** não entra. São 3 vagas (1 do InfoJobs e 2 de formulários web), uma amostra pequena: serve de ordem de grandeza, não de garantia.
 
 O Preenche Vaga nasceu para tirar de mim a parte mecânica e desgastante: achar as vagas, adaptar o currículo e preencher os formulários. A decisão de enviar continua minha, e o robô nunca inventa um fato sobre mim.
 
-> Os tempos acima são da minha experiência, medidos à mão. Ainda não medi quanto tempo o robô economiza: esse número entra aqui quando eu cronometrar.
+> Os tempos à mão são da minha experiência, cronometrados por mim. Os tempos do robô foram medidos rodando `npm run pipeline -- --only-apply --dry-run`.
 
 ## O que é
 
@@ -40,6 +52,39 @@ Radar ──► Currículo sob medida ──► Candidatura
    └────────── Planilha de Controle (Google Sheets) ◄──────────┘
 Dashboard: lê output/ e chama a CLI    Extensão: independente, só preenche
 ```
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    subgraph Front["Frontend (local, 127.0.0.1)"]
+        UI["Dashboard<br/>dashboard/public"]
+        EXT["Extensão Chrome<br/>popup + content"]
+    end
+    subgraph Back["Backend (Node.js)"]
+        API["API do Dashboard<br/>dashboard/server.js<br/>valida Host, Origin e entrada"]
+        CLI["Pipeline CLI<br/>radar, perfil, currículo, candidatura"]
+        subgraph Ag["Agente (só lê)"]
+            LOOP["Laço do agente<br/>máx. 5 passos"]
+            T1["consultar_base_pessoal (RAG)"]
+            T2["consultar_vagas_planilha"]
+            T3["analisar_vaga_e_curriculo"]
+        end
+    end
+    LLM["Gemini API<br/>chave só no .env do backend"]
+    DADOS[("Dados: output/ + Google Sheets<br/>secrets/ fora do Git")]
+    UI -->|"/api/..."| API
+    API -->|"--dry-run por padrão"| CLI
+    API -->|"SSE"| LOOP
+    LOOP <-->|"tool call / resultado"| LLM
+    LOOP --> T1 & T2 & T3
+    T1 & T2 & T3 --> DADOS
+    CLI --> DADOS
+    EXT -. "preenche, nunca envia" .-> Site["Site de vagas"]
+    CLI -. "envia só com AUTO_SUBMIT=true" .-> Site
+```
+
+O navegador nunca fala com o Gemini: quem chama o modelo é o backend, e a chave fica só no `.env`. Cada chamada de ferramenta é registrada em log (ferramenta, argumentos, resultado e duração).
 
 ## Regras que valem para tudo
 
@@ -248,3 +293,27 @@ Regras do repositório: nunca commitar currículo real, CPF ou credenciais; test
 ## 6. Privacidade e responsabilidade
 
 Tudo roda na sua máquina. O que vai para o Google é a leitura do seu Doc e a escrita na sua planilha, pela sua própria conta de serviço, e, **só se você ativar o Assistente IA**, o texto das perguntas, os trechos da base de conhecimento, o Perfil sem contatos e a descrição da vaga enviados à API do Gemini. CPF, nascimento e dados de `dados-complementares` nunca entram. Respeitar os termos de uso de cada site de vagas é responsabilidade sua: automatize só onde você se sente segura, e prefira o `--dry-run` até confiar no resultado.
+
+## 7. Custo estimado por mês
+
+| Item | Custo | Observação |
+|---|---|---|
+| Pipeline (Radar, currículo, candidatura) | R$ 0 | Determinístico, não usa LLM |
+| Dashboard e extensão | R$ 0 | Rodam na sua máquina |
+| Demo pública (GitHub Pages) e CI (GitHub Actions) | R$ 0 | Repositório público |
+| Google Docs e Sheets (APIs) | R$ 0 | Dentro da cota gratuita para uso pessoal |
+| Agente de revisão do PR (Claude Code Action) | R$ 0 extra | Usa a assinatura do Claude que já existe, sem chave de API paga |
+| Assistente IA (Gemini) | **a confirmar na sua chave** | Opcional. Tenho o plano Plus de estudante do Gemini, que é uma assinatura do aplicativo; a **API** (a chave `GEMINI_API_KEY`, criada no Google AI Studio) tem cota e cobrança próprias. No nível gratuito da API o custo é zero enquanto a cota bastar; confira no AI Studio em qual nível a chave está |
+
+Total no uso normal, sem o Assistente IA: **R$ 0 por mês**. Os valores do Gemini mudam: este README não fixa preço para não ficar desatualizado.
+
+## 8. Quem fez o quê
+
+Projeto individual.
+
+| Parte | Responsável |
+|---|---|
+| Problema, escopo, specs, decisões (ADRs), frontend, backend, pipeline e agente | Maria Júlia Batista ([@MariaJuliaBat](https://github.com/MariaJuliaBat)) |
+| Par de programação e revisão | Claude Code (escreve com a autora, que revisa e responde cada comentário) e Claude Code Action (comenta em todo PR) |
+
+O histórico de PRs mostra o projeto sendo construído por etapas: extensão, pipeline, dashboard, agente e RAG, harness (Husky, commitlint, CI) e demo pública.
