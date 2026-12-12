@@ -12,6 +12,7 @@
 ## Checklist
 
 - [ ] Nada envia candidatura na extensão (sem `.submit()` nem clique em enviar)
+- [ ] No pipeline, `AUTO_SUBMIT=false` continua o padrão e `--dry-run` vence
 - [ ] Mapeamento de campo só em `content/mapeamento.js`
 - [ ] Só dados fictícios (sem currículo real, `.env`, `secrets/` ou `output/`)
 - [ ] Testes citam o critério que validam (ex.: `D6`)
