@@ -30,28 +30,25 @@
 
       <div class="cartao modo-barra">
         <label class="opcao"><input type="checkbox" id="simulacao" checked> <strong>Simulação</strong> (<code>--dry-run</code>): não escreve na planilha</label>
-        <label class="opcao">Vagas por execução na candidatura (<code>--limit</code>): <input type="number" id="limite" min="1" max="50" value="3"></label>
-        <p class="modo-aviso seguro">Modo seguro: nada é enviado. Os formulários são preenchidos para você revisar.</p>
+        <label class="opcao">Vagas por execução (<code>--limit</code>): <input type="number" id="limite" min="1" max="50" value="3"></label>
+        <p class="modo-aviso seguro">Modo seguro: nada é enviado. Você revisa os formulários preenchidos.</p>
         <p class="modo-aviso real">Sem simulação: a planilha é atualizada e, com AUTO_SUBMIT ligado, candidaturas podem ser enviadas.</p>
       </div>
 
-      <ol class="passos">
-        <li class="cartao passo">
-          <span class="passo-n">1</span>
-          <div><h2>Buscar vagas</h2><p class="dica">O Radar procura vagas de estágio e júnior e monta o Lote Final.</p></div>
+      <ol class="etapas">
+        <li class="etapa">
+          <div><h2>1. Buscar vagas</h2><p class="dica">O Radar procura vagas de estágio e júnior e monta o Lote Final.</p></div>
           <div class="botoes"><button id="rodar-radar" class="primario">Buscar vagas (Radar)</button></div>
         </li>
-        <li class="cartao passo">
-          <span class="passo-n">2</span>
-          <div><h2>Gerar currículos</h2><p class="dica">Um PDF sob medida para cada vaga marcada "Se candidatar", só com fatos do seu currículo.</p></div>
+        <li class="etapa">
+          <div><h2>2. Gerar currículos</h2><p class="dica">Um PDF por vaga marcada "Se candidatar", só com fatos do seu currículo.</p></div>
           <div class="botoes">
             <button id="rodar-cv" class="primario">Gerar currículos</button>
             <button id="rodar-cv-forcar" type="button" title="Regera o PDF de todas as vagas Se candidatar, sobrescrevendo os que já existem (--force)">Regerar (forçar)</button>
           </div>
         </li>
-        <li class="cartao passo">
-          <span class="passo-n">3</span>
-          <div><h2>Candidatar</h2><p class="dica">Preenche os formulários. Termos, CAPTCHA e perguntas abertas viram Pendência para você.</p></div>
+        <li class="etapa">
+          <div><h2>3. Candidatar</h2><p class="dica">Preenche os formulários. Termos, CAPTCHA e perguntas abertas viram Pendência.</p></div>
           <div class="botoes"><button id="rodar-candidatura" class="primario">Candidatar (preencher formulários)</button></div>
         </li>
       </ol>
@@ -66,14 +63,14 @@
       </div>
 
       <div class="cartao terminal">
-        <div class="terminal-topo"><h2>Saída da execução</h2></div>
+        <div class="terminal-topo"><h2>Saída da execução</h2><span class="vazio">Nada executado ainda.</span></div>
         <p id="status-execucao" class="status" role="status"></p>
         <pre id="saida" class="saida" aria-label="Saída da CLI"></pre>
       </div>
 
       <div class="cartao">
         <h2>Login nos portais</h2>
-        <p class="dica">Abre o Brave no seu computador, com uma aba para Gupy, InfoJobs, LinkedIn e Sólides, para você entrar à mão (o Pipeline nunca vê sua senha). Não fecha sozinho: feche a janela do navegador ao terminar e o login fica salvo em .brave-profile/ para o --only-apply.</p>
+        <p class="dica">Abre o Brave com uma aba por portal (Gupy, InfoJobs, LinkedIn e Sólides) para você entrar à mão. O Pipeline nunca vê a senha. Feche a janela ao terminar: a sessão fica salva em <code>.brave-profile/</code>.</p>
         <div class="botoes">
           <button id="login-branco" class="primario">Fazer login nas plataformas</button>
           <button id="login-gupy">Login no Gupy</button>
@@ -86,7 +83,7 @@
     <section id="aba-cota" class="painel" hidden>
       <div class="cartao">
         <h2>Cota Brasília - DF</h2>
-        <p class="dica">Pelo menos 50% do Lote Final deve ser de vagas presenciais ou híbridas em Brasília - DF.</p>
+        <p class="dica">Pelo menos 50% do Lote Final em vagas presenciais ou híbridas em Brasília - DF.</p>
         <div id="cota-resumo"></div>
         <div class="barra" aria-hidden="true"><div id="cota-barra" class="barra-cheia"></div><div class="barra-meta"></div></div>
         <p id="cota-legenda" class="dica"></p>
@@ -111,7 +108,7 @@
       <div class="duas-colunas">
         <div class="cartao">
           <h2>Assistente de Candidatura</h2>
-          <p class="dica">Usa o Gemini com as suas ferramentas (Base de Conhecimento, vagas e Perfil). Ele só lê e sugere: nunca envia candidatura. O texto enviado ao modelo sai do seu computador.</p>
+          <p class="dica">Usa o Gemini com a sua base de conhecimento, as vagas e o Perfil. Só lê e sugere; nunca envia. O texto da pergunta sai do seu computador.</p>
           <p id="assistente-aviso" class="aviso" hidden>Assistente indisponível: coloque <code>GEMINI_API_KEY</code> no <code>.env</code> e reinicie o Dashboard.</p>
           <label class="campo">Pergunta
             <textarea id="assistente-pergunta" rows="3" maxlength="2000" placeholder="Ex.: Analise a vaga de Estágio em Node.js e diga se vale a pena."></textarea>
