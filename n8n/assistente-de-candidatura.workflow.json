@@ -12,8 +12,7 @@
         0
       ],
       "id": "260eb58f-178b-4409-a50a-d8929315a681",
-      "name": "When chat message received",
-      "webhookId": "967069a1-01cc-4b3b-9430-1a2fd461b7c5"
+      "name": "When chat message received"
     },
     {
       "parameters": {
@@ -157,10 +156,6 @@
     "binaryMode": "separate"
   },
   "versionId": "f730aead-8362-4c1f-90c5-1943945516ab",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "e820a35ee7bcbc220601354f895a2914ed96aaaa772a19201da7d04987b95d45"
-  },
   "nodeGroups": [],
   "id": "preenche-vaga-assistente",
   "tags": []
