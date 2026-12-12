@@ -160,3 +160,7 @@ Funcionalidade: Dashboard local do Pipeline
 - Gravar Pendências: quem grava é a Etapa `candidatura` da CLI; a tela só lê o arquivo.
 
 > **O que você aprendeu:** (1) o Dashboard é uma camada fina: a regra continua na CLI; (2) servidor local também precisa de defesa (Host e Origin), pois qualquer página aberta no navegador pode tentar chamá-lo; (3) cada regra EARS aponta para um cenário e um teste.
+
+### e2e (navegador de verdade)
+
+`tests/e2e/dashboard.test.js` abre a tela num Chrome/Edge real (pulado se não houver), com servidor real e CLI falsa. Cada teste cita o critério e o cenário: **D9** (Cota DF atingida), **D10** (Sem lote), **D6 e D15** (Simulação por padrão; Candidatar começa em simulação) e **D16** (confirmação explícita antes de rodar sem simulação).
