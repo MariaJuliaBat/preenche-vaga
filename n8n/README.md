@@ -4,7 +4,7 @@ Esta pasta guarda o **workflow equivalente no n8n** do Agente Assistente de Cand
 O JSON exportado do n8n fica aqui como `assistente-de-candidatura.workflow.json`.
 
 > **Status:** o fluxo funcional está em `assistente-de-candidatura.workflow.json` (Chat Trigger, AI Agent, Gemini, Google Sheets e Google Docs como ferramentas de leitura). Para importar: n8n → **Import from File**; depois troque os `COLE_AQUI_...` por uma planilha e um Doc **fictícios** seus e configure as credenciais no seu n8n (o JSON não leva chave nenhuma). A arquitetura completa abaixo é o alvo; o JSON cobre a parte do núcleo (agente + 2 ferramentas).
-> **Privacidade:** antes de commitar o JSON, remova credenciais e dados reais. O n8n guarda a chave do Gemini em *Credentials* (não vai no JSON), mas confira se nenhum nó tem e-mail, CPF ou texto de currículo real.
+> **Privacidade:** o JSON versionado já está limpo (sem `webhookId`, `instanceId`, IDs de credencial, planilha ou Doc). Ao exportar de novo do seu n8n, remova credenciais e dados reais antes de commitar. O n8n guarda a chave do Gemini em *Credentials* (não vai no JSON), mas confira se nenhum nó tem e-mail, CPF ou texto de currículo real.
 
 ## Para que serve
 
