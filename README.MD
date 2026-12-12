@@ -222,7 +222,7 @@ npm test                                        # LLM falso: sem chave, sem rede
 node src/cli.js "O que já fiz com automação?"   # usa a GEMINI_API_KEY do .env
 ```
 
-**n8n:** a arquitetura do fluxo equivalente está em `n8n/README.md` (o JSON exportado é salvo ali).
+**n8n:** a arquitetura do fluxo equivalente está em `n8n/README.md` (o fluxo importável está em `n8n/assistente-de-candidatura.workflow.json`).
 
 ## 5. Desenvolvimento
 
