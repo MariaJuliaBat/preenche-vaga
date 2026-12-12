@@ -48,10 +48,7 @@ function gerarDemo(destino) {
   html = trocar(html, '<script src="/app.js"></script>', '<script src="shim.js"></script>\n  <script src="app.js"></script>', "index.html");
   html = trocar(html, "<title>Pipeline · Dashboard</title>", "<title>Pipeline · Demonstração (dados fictícios)</title>", "index.html");
   html = trocar(html, "<body>", `<body>
-  <p role="note" class="aviso-demo">
-    <strong>Demonstração somente leitura, com dados fictícios.</strong> Os botões não executam nada: o robô real roda no computador da candidata, em <code>127.0.0.1</code>, e nunca envia candidatura sem decisão dela.
-    <a href="${REPO}">Código no GitHub</a>
-  </p>`, "index.html");
+  <p role="note" class="aviso-demo"><strong>Demonstração com dados fictícios, somente leitura.</strong> O robô real roda no computador da candidata e nunca envia sem decisão dela. <a href="${REPO}">Código no GitHub</a></p>`, "index.html");
   fs.writeFileSync(path.join(destino, "index.html"), html);
 
   fs.copyFileSync(path.join(publico, "estilo.css"), path.join(destino, "estilo.css"));
