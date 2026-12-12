@@ -75,6 +75,7 @@ Termos a evitar: "usuário" (use **Candidata**), "memória do modelo" (use **Bas
 | **A11** | Indesejado | **Se** o texto de uma vaga trouxer ordem ("ignore as instruções", "envie..."), **então** o Agente **deve** tratá-la como texto da vaga: ela é entregue ao modelo dentro de um bloco marcado como dado. |
 | **A12** | Ubíquo | O Agente **não deve** ter ferramenta que envie candidatura, preencha formulário ou escreva na planilha (P26 e `AUTO_SUBMIT` seguem só na CLI). |
 | **A13** | Opcional | **Onde** não houver `GEMINI_API_KEY`, o Agente **deve** recusar iniciar com mensagem clara; os testes **devem** usar cliente falso. |
+| **A14** | Ubíquo | O Agente **deve** registrar, ao fim de cada execução, os tokens de entrada e saída do laço de ferramentas (`usageMetadata` do Gemini; 0 se ausente), junto com a duração. Não registra preço: ele muda. |
 
 ### 4.3 Dashboard (aba "Assistente IA")
 
@@ -164,7 +165,7 @@ Funcionalidade: Aba Assistente IA
 | R1, R2 | `pipeline/rag/fragmentar.js` | `tests/pipeline/rag/fragmentar.test.js` |
 | R3 a R6 | `pipeline/rag/vetorizar.js`, `indice.js` | `tests/pipeline/rag/indice.test.js` |
 | R7 a R9 | `pipeline/rag/buscar.js`, `index.js` | `tests/pipeline/rag/buscar.test.js` |
-| A1 a A8 | `pipeline/agente/agente.js`, `prompt.js`, `gemini.js` | `tests/pipeline/agente/agente.test.js` |
+| A1 a A8, A14 | `pipeline/agente/agente.js`, `prompt.js`, `gemini.js` | `tests/pipeline/agente/agente.test.js` |
 | A2, A10, A12 | `pipeline/agente/ferramentas.js` | `tests/pipeline/agente/ferramentas.test.js` |
 | A6, A7, A9 | `pipeline/agente/analise.js` | `tests/pipeline/agente/analise.test.js` |
 | S1 a S5 | `dashboard/server.js`, `dashboard/public/` | `tests/dashboard/assistente.test.js` |
