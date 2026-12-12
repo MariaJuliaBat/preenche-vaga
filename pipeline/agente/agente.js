@@ -34,6 +34,7 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO, regi
      */
     async executar({ pergunta, modo = "conversa", perguntaDoFormulario, onEvento = () => {} }) {
       const inicio = Date.now();
+      const tokens = { entrada: 0, saida: 0 }; // custo do laço de ferramentas; a análise estruturada (2ª fase) não entra
       const emitir = (/** @type {any} */ e) => { try { onEvento(e); } catch { /* quem escuta não derruba o Agente */ } };
       /** @type {string[]} */
       const fontes = [];
@@ -54,13 +55,17 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO, regi
           const partes = [];
           /** @type {any[]} */
           const chamadas = [];
+          /** @type {any} */
+          let uso = null; // o Gemini manda o uso acumulado em cada pedaço: vale o último
           for await (const chunk of cliente.transmitir({ systemInstruction: SYSTEM_PROMPT, contents, tools: ferramentas.declaracoes })) {
+            if (chunk?.usageMetadata) uso = chunk.usageMetadata;
             for (const parte of chunk?.candidates?.[0]?.content?.parts || []) {
               partes.push(parte);
               if (parte.functionCall) chamadas.push(parte.functionCall);
               else if (parte.text && !parte.thought) emitir({ tipo: "texto", texto: parte.text });
             }
           }
+          if (uso) { tokens.entrada += uso.promptTokenCount || 0; tokens.saida += uso.candidatesTokenCount || 0; }
           contents.push({ role: "model", parts: partes.length ? partes : [{ text: "" }] });
           if (chamadas.length === 0) { terminou = true; break; }
 
@@ -90,7 +95,7 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO, regi
         ok = false;
         emitir({ tipo: "erro", mensagem: erro instanceof Error ? erro.message : "Falha no Agente." });
       }
-      gravar({ tipo: "execucao", modo, ok, passos, ferramentas: [...new Set(usadas)], duracaoMs: Date.now() - inicio });
+      gravar({ tipo: "execucao", modo, ok, passos, ferramentas: [...new Set(usadas)], tokens, duracaoMs: Date.now() - inicio });
       emitir({ tipo: "fim", ok, passos, ferramentas: [...new Set(usadas)] });
       return { ok, passos, ferramentas: usadas };
     }
