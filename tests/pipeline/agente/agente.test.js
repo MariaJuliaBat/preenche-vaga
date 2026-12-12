@@ -157,3 +157,18 @@ test("Log: cada tool call é registrada com ferramenta, argumentos, resultado re
   const r2 = await criarAgente({ cliente: cliente2, ferramentas: ferramentas(), registrar: () => { throw new Error("disco cheio"); } }).executar({ pergunta: "oi" });
   assert.strictEqual(r2.ok, true);
 });
+
+test("Log: a execução registra os tokens de entrada e saída somados nos passos (usageMetadata); sem o campo, vale 0", async () => {
+  const linhas = [];
+  const comUso = (entrada, saida, ...partes) => ({ ...chunk(...partes), usageMetadata: { promptTokenCount: entrada, candidatesTokenCount: saida } });
+  const cliente = clienteFalso({ roteiro: [
+    [chunk({ functionCall: { name: "consultar_base_pessoal", args: { consulta: "automação" } } }), comUso(100, 10)],
+    [comUso(150, 20, { text: "ok" })]
+  ] });
+  await criarAgente({ cliente, ferramentas: ferramentas(), registrar: (l) => linhas.push(l) }).executar({ pergunta: "o que fiz?" });
+  assert.deepStrictEqual(linhas.find((l) => l.tipo === "execucao").tokens, { entrada: 250, saida: 30 });
+
+  const semUso = [];
+  await criarAgente({ cliente: clienteFalso({ roteiro: [[chunk({ text: "oi" })]] }), ferramentas: ferramentas(), registrar: (l) => semUso.push(l) }).executar({ pergunta: "oi" });
+  assert.deepStrictEqual(semUso.find((l) => l.tipo === "execucao").tokens, { entrada: 0, saida: 0 });
+});
