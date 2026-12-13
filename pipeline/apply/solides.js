@@ -222,10 +222,28 @@ async function etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario,
       feitos += 1; anotar("Sólides: endereço preenchido pelo CEP");
     } else motivos.push({ motivo: "campo obrigatório sem dado", campo: "CEP (acrescente \"cep\" em secrets/dados-complementares.json)" });
   }
+  // A Sólides completa estado, bairro e rua pelo CEP, mas deixa a cidade em "Selecione...": escolhe a cidade que já está nos dados da pessoa (nunca chuta).
+  const cidadeSelect = page.locator('select[name="other.city"]').first();
+  if (await cidadeSelect.count() && !(await cidadeSelect.inputValue())) {
+    const cidade = String(dados.cidade || "").trim();
+    if (!cidade) motivos.push({ motivo: "campo obrigatório sem dado", campo: "Cidade" });
+    else {
+      await page.waitForFunction(() => (/** @type {any} */ (globalThis).document.querySelector('select[name="other.city"]')?.options.length || 0) > 1, null, { timeout: 5000 }).catch(() => {});
+      const valorDaOpcao = await cidadeSelect.evaluate((/** @type {any} */ el, /** @type {string} */ alvo) => {
+        const norm = (/** @type {string} */ x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+        const achada = [...el.options].find((/** @type {any} */ op) => norm(op.text) === norm(alvo));
+        return achada ? achada.value : null;
+      }, cidade);
+      if (valorDaOpcao !== null) { await cidadeSelect.selectOption(valorDaOpcao, { timeout: 3000 }); feitos += 1; anotar(`Sólides: cidade escolhida (${cidade})`); }
+      else motivos.push({ motivo: "cidade não encontrada na lista da Sólides", campo: cidade });
+    }
+  }
   if (dados.numero && await vazio("other.number")) { await preencher(page, "other.number", dados.numero); feitos += 1; }
   if (dados.complemento && await vazio("other.complement")) { await preencher(page, "other.complement", dados.complemento); feitos += 1; }
 
-  if (await vazio("other.salaryExpectation")) {
+  // O campo de pretensão vem com a máscara "R$ " já escrita: sem nenhum dígito, está vazio.
+  const salarioSemDigito = (await page.locator('[name="other.salaryExpectation"]').count()) > 0 && !/\d/.test(await page.locator('[name="other.salaryExpectation"]').first().inputValue());
+  if (salarioSemDigito) {
     let valor = dados.pretensaoSalarial ? reais(dados.pretensaoSalarial) : null;
     if (!valor && pesquisarSalario) { const achado = await pesquisarSalario({ empresa, cargo }).catch(() => null); if (achado) valor = reais(String(achado.valor)); }
     if (valor) { await preencher(page, "other.salaryExpectation", valor); feitos += 1; anotar("Sólides: pretensão salarial preenchida"); }
