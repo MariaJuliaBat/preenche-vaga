@@ -92,18 +92,20 @@ function formacoesParaSolides(perfil) {
  * habilidade e a Sólides trata a resposta como eliminatória: escolher um nível seria inventar um fato, então só a pessoa responde.
  * @param {any} coleta resultado de coletar() @returns {string[]} nomes das habilidades sem resposta
  */
+const NIVEIS_DA_SOLIDES = ["nenhum", "basico", "intermediario", "avancado"];
 function habilidadesSemNivel(coleta) {
   /** @type {Map<string, { nome: string, textos: string[], marcado: boolean }>} */ const grupos = new Map();
   for (const c of coleta.campos || []) {
     if (c.tipo !== "radio" || !c.aparece) continue;
     const g = grupos.get(c.grupo) || { nome: String(c.pergunta || "").trim(), textos: [], marcado: false };
-    g.textos.push(sem(c.rotuloProprio));
+    // Na página real da Sólides o rótulo próprio do radio vem como "0".."3" (o valor) e o texto do nível ("Nenhum"…"Avançado") vem em c.textos.
+    g.textos.push(sem(c.rotuloProprio), ...(c.textos || []).map(sem));
     g.marcado = g.marcado || Boolean(c.marcado);
     grupos.set(c.grupo, g);
   }
   return [...grupos.values()]
     .filter((g) => !g.marcado && g.textos.includes("nenhum") && g.textos.includes("avancado"))
-    .map((g) => g.nome || "(habilidade sem nome)");
+    .map((g, i) => (g.nome && !NIVEIS_DA_SOLIDES.includes(sem(g.nome)) ? g.nome : `habilidade ${i + 1}`)); // na página real o "nome" do grupo vem como o último nível (Avançado), então vira "habilidade N"
 }
 
 /** Valor em reais como a Sólides pede: "R$ 1.500,00". @param {string} texto @returns {string | null} */
