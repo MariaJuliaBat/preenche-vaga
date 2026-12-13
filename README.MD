@@ -35,6 +35,21 @@ O Preenche Vaga nasceu para tirar de mim a parte mecânica e desgastante: achar 
 
 > Os tempos à mão são da minha experiência, cronometrados por mim. Os tempos do robô foram medidos rodando `npm run pipeline -- --only-apply --dry-run`.
 
+### Não sou a única: o que outras pessoas relatam
+
+A dor não é só minha. Consultei em 12/12/2026 dois posts públicos do r/brdev, a comunidade brasileira de desenvolvedores no Reddit, e resumo o que eles mostram, sem citar nomes de usuários:
+
+| Post | O que relata |
+|---|---|
+| [Frustração com a demora para conseguir a primeira vaga](https://www.reddit.com/r/brdev/comments/zyaelj/frustra%C3%A7%C3%A3o_com_a_demora_para_conseguir_a_primeira/) (12 votos e 27 comentários na consulta) | Pessoas que levaram de 1 a 2 anos para a primeira vaga e falam de concorrência muito maior. Um comentário diz que procurar emprego é um trabalho e que muita gente aplica para poucas vagas, sem adaptar o currículo. |
+| [Frustração com a área de TI](https://www.reddit.com/r/brdev/comments/1gsdgtw/frustra%C3%A7%C3%A3o_com_a_%C3%A1rea_de_ti/) (127 votos e 92 comentários na consulta) | Um recém-formado diz ter se candidatado a mais de 1000 vagas e conseguido 3 entrevistas. Outro comentário conta mais de 150 candidaturas e 2 respostas. Vários conselhos pedem um currículo ajustado a cada vaga. |
+
+O que isso comprova, e o que não comprova:
+
+- **Comprova** que o volume de candidaturas e a falta de retorno são uma dor compartilhada por quem começa na área, e que adaptar o currículo a cada vaga é um conselho comum, que é justamente o trabalho manual que o Preenche Vaga reduz.
+- **Não comprova** quanto tempo cada pessoa gasta por formulário. Esse número vem da minha cronometragem, na tabela acima.
+- **Não promete** entrevista nem contratação. O robô tira de mim o trabalho mecânico e a decisão de enviar continua sendo minha.
+
 ## O que é
 
 O projeto tem **quatro partes**, que se complementam:
