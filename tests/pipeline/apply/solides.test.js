@@ -142,3 +142,10 @@ test("habilidades com nível (Nenhum…Avançado) sem resposta viram lista para 
   assert.deepStrictEqual(habilidadesSemNivel(coleta), ["Python", "Programação"]); // a já respondida e a pergunta sem níveis ficam de fora
   assert.deepStrictEqual(habilidadesSemNivel({ campos: [] }), []);
 });
+
+test("habilidades: no formato real da Sólides (rótulo próprio \"0\"..\"3\", nível em textos) também aparecem como sem resposta", () => {
+  const real = (grupo, i, marcado = false) => ({ tipo: "radio", aparece: true, grupo, pergunta: "Avançado", rotuloProprio: String(i), textos: ["", ["Nenhum", "Básico", "Intermediário", "Avançado"][i], grupo], marcado });
+  const grupoReal = (grupo, marcadoEm = -1) => [0, 1, 2, 3].map((i) => real(grupo, i, i === marcadoEm));
+  const coleta = { campos: [...grupoReal("skills.0.level"), ...grupoReal("skills.1.level", 2), ...grupoReal("skills.2.level")] };
+  assert.deepStrictEqual(habilidadesSemNivel(coleta), ["habilidade 1", "habilidade 2"]); // a do meio já tem resposta
+});
