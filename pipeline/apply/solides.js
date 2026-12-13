@@ -228,7 +228,12 @@ async function etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario,
     const cidade = String(dados.cidade || "").trim();
     if (!cidade) motivos.push({ motivo: "campo obrigatório sem dado", campo: "Cidade" });
     else {
-      await page.waitForFunction(() => (/** @type {any} */ (globalThis).document.querySelector('select[name="other.city"]')?.options.length || 0) > 1, null, { timeout: 5000 }).catch(() => {});
+      // A lista de cidades demora a chegar (antes vem só "Sem opções"): espera aparecer a cidade da pessoa, até 6 s.
+      await page.waitForFunction((/** @type {string} */ alvo) => {
+        const norm = (/** @type {string} */ x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+        const sel = /** @type {any} */ (globalThis).document.querySelector('select[name="other.city"]');
+        return Boolean(sel && [...sel.options].some((/** @type {any} */ op) => norm(op.text) === norm(alvo)));
+      }, cidade, { timeout: 6000 }).catch(() => {});
       const valorDaOpcao = await cidadeSelect.evaluate((/** @type {any} */ el, /** @type {string} */ alvo) => {
         const norm = (/** @type {string} */ x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
         const achada = [...el.options].find((/** @type {any} */ op) => norm(op.text) === norm(alvo));
