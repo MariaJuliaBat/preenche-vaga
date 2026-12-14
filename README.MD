@@ -233,6 +233,7 @@ Ele **para como Pendência**, deixa a aba aberta (janela visível) e registra o 
 | formulário em várias etapas | Siga a partir da etapa aberta |
 | texto suspeito, pedido de pagamento, domínio fora da lista | Revise a vaga com cuidado |
 | `AUTO_SUBMIT=false` | Revise e envie |
+| pretensão salarial (obrigatória) | Preencha você: o robô nunca preenche pretensão salarial |
 
 Cada pendência vira uma linha em `output/logs/pendencias.jsonl`, um print em `output/receipts/` e uma atualização na planilha: coluna **I** (`Candidatura enviada` ou `Se candidatar`), **K** (status, ex.: `Pendência: aceite de termos`) e **L** (observações, com ` | CV: <arquivo> | Recibo: <arquivo>` no fim, sem apagar o que já estava).
 

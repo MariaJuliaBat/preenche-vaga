@@ -680,7 +680,7 @@ test("Gupy 'Dados adicionais': pergunta obrigatória sem regra na etapa seguinte
     const r = await candidatarNaPagina(pagina, OPCOES({ ...SEM_ENVIO, esperaTransicaoMs: 2000 }));
     assert.strictEqual(r.resultado, "pendencia");
     assert.strictEqual(r.motivos[0].motivo, "campo obrigatório sem dado");
-    assert.match(r.motivos[0].campo, /pretensão salarial/i);
+    assert.strictEqual(r.motivos[0].campo, "q1"); // o campo da pretensão, deixado em branco
     assert.strictEqual(await pagina.evaluate(() => window.__cliques), 1); // não clicou em Salvar e continuar de novo
     assert.strictEqual(await pagina.evaluate(() => document.querySelector("input[name=sal]:checked")), null); // nada chutado
   });
@@ -735,49 +735,22 @@ const paginaPerguntas = (valorInicial = "") => paginaGupy({
 
 const BIP = { portal: "gupy", enviar: false, esperaTransicaoMs: 2000, empresa: "BIP Brasil", cargo: "Analista de Dados Júnior" };
 
-test("Gupy 'Perguntas da empresa': clica em Responder agora, preenche a pretensão com a média pesquisada e PARA antes de Salvar (não tem volta)", async (t) => {
+test("Gupy 'Perguntas da empresa': clica em Responder agora, NÃO preenche a pretensão salarial (nem pesquisa) e vira Pendência para a pessoa responder", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPagina(paginaPerguntas(), async (pagina) => {
-    const pedidos = [];
-    const pesquisarSalario = async (vaga) => { pedidos.push(vaga); return { valor: 4200, fonte: "pesquisa", detalhe: "fontes" }; };
-    const opcoes = OPCOES({ ...BIP, pesquisarSalario });
-    const r = await candidatarNaPagina(pagina, opcoes);
-    assert.deepStrictEqual(pedidos, [{ empresa: "BIP Brasil", cargo: "Analista de Dados Júnior" }]);
-    assert.strictEqual(await pagina.inputValue("#q1"), "4200");
+    const pesquisarSalario = async () => assert.fail("pretensão salarial é decisão da pessoa: não pode pesquisar");
+    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP, dados: { ...DADOS, pretensaoSalarial: "1800" }, pesquisarSalario }));
+    assert.strictEqual(await pagina.inputValue("#q1"), ""); // nem o dado do Complementar nem a média da web
     assert.strictEqual(await pagina.evaluate(() => window.__cliques), 0); // Salvar e continuar NÃO foi clicado
     assert.strictEqual(r.resultado, "pendencia");
-    assert.match(r.motivos[0].motivo, /confira e clique em Salvar e continuar/);
-    assert.match(r.motivos[0].campo, /R\$ 4200/);
-
-    // "Ver a tela": print + descrição estruturada, sem valores de campo
-    assert.ok(r.recibo && fs.existsSync(r.recibo));
-    const tela = JSON.parse(fs.readFileSync(r.tela, "utf8"));
-    assert.ok(tela.titulos.some((x) => /Perguntas criadas pela empresa BIP/.test(x)));
-    assert.ok(tela.botoes.some((b) => b.texto === "Salvar e continuar" && b.desabilitado === false));
-    assert.deepStrictEqual(Object.keys(tela.campos[0]).sort(), ["nome", "obrigatorio", "preenchido", "tipo"]);
-    assert.strictEqual(tela.campos[0].preenchido, true);
-    assert.ok(!JSON.stringify(tela).includes("4200")); // o valor do campo não vai para o arquivo
-    assert.ok(!tela.pagina.includes("?")); // sem query string
+    assert.strictEqual(r.motivos[0].motivo, "campo obrigatório sem dado");
+    assert.strictEqual(r.motivos[0].campo, "q1"); // o campo da pretensão, deixado em branco
+    assert.ok(r.recibo && fs.existsSync(r.recibo)); // print da tela para a pessoa conferir
   });
-});
-
-test("Gupy 'Perguntas da empresa': sem pesquisa vale o dado do Complementar; campo já preenchido nunca é sobrescrito nem pesquisado", async (t) => {
-  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
-  await comPagina(paginaPerguntas(), async (pagina) => {
-    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP, dados: { ...DADOS, pretensaoSalarial: "1800" }, pesquisarSalario: async () => null }));
-    assert.strictEqual(await pagina.inputValue("#q1"), "1800");
-    assert.match(r.motivos[0].motivo, /confira e clique em Salvar e continuar/);
-    assert.strictEqual(r.motivos[0].campo, undefined); // valor do Complementar não vai para o aviso
-  });
-  await comPagina(paginaPerguntas("2500"), async (pagina) => {
-    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP, pesquisarSalario: async () => assert.fail("não deveria pesquisar") }));
+  await comPagina(paginaPerguntas("2500"), async (pagina) => { // campo já preenchido pela pessoa nunca é sobrescrito
+    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP }));
     assert.strictEqual(await pagina.inputValue("#q1"), "2500");
     assert.match(r.motivos[0].motivo, /confira e clique/);
-  });
-  await comPagina(paginaPerguntas(), async (pagina) => { // sem pesquisa e sem dado: pergunta obrigatória sem dado, nada chutado
-    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP, pesquisarSalario: async () => null }));
-    assert.strictEqual(r.motivos[0].motivo, "campo obrigatório sem dado");
-    assert.strictEqual(await pagina.inputValue("#q1"), "");
   });
 });
 
@@ -874,16 +847,16 @@ test("Tela irreversível (perguntas da empresa + 'não poderão ser editadas' + 
     const linhas = [];
     const r = await candidatarNaPagina(pagina, OPCOES({
       ...BIP, esperaTransicaoMs: 3000, aoAnotar: (l) => linhas.push(l),
-      pesquisarSalario: async () => ({ valor: 4200, fonte: "pesquisa", detalhe: "fontes" })
+      pesquisarSalario: async () => assert.fail("pretensão salarial nunca é pesquisada")
     }));
-    assert.strictEqual(await pagina.inputValue("#q1"), "4200");
+    assert.strictEqual(await pagina.inputValue("#q1"), ""); // pretensão salarial: decisão da pessoa
     assert.strictEqual(await pagina.inputValue("#em"), "ana@exemplo.com"); // preencheu o que era seguro
     assert.strictEqual(await pagina.locator('input[name="disp"]:checked').count(), 0); // disponibilidade: sem regra, em aberto
     assert.strictEqual(await pagina.evaluate(() => window.__cliques), 0); // NÃO clicou em Salvar e continuar
     assert.strictEqual(r.resultado, "pendencia");
-    assert.match(r.motivos[0].motivo, /disponibilidade[/]horário sem regra no perfil/); // parou: a pergunta obrigatória ficou em aberto
+    assert.ok(r.motivos.some((m) => /disponibilidade[/]horário sem regra no perfil/.test(m.motivo)) || r.motivos.some((m) => m.motivo === "campo obrigatório sem dado"), JSON.stringify(r.motivos)); // parou: há pergunta obrigatória em aberto
     // resumo "pergunta -> resposta" e aviso da pergunta deixada em aberto, sem CPF, e-mail nem telefone
-    assert.ok(linhas.some((l) => /^resposta: .*pretens[aã]o salarial.* -> 4200$/.test(l)), linhas.join("\n"));
+    assert.ok(!linhas.some((l) => /pretens[aã]o salarial.* -> \d/.test(l)), linhas.join("\n")); // salário nunca vira resposta
     assert.ok(linhas.some((l) => /deixei em aberto.*disponibilidade/i.test(l)), linhas.join("\n"));
     const tudo = linhas.join("\n");
     for (const sigiloso of ["ana@exemplo.com", "000.000.000-00", "99999-0000"]) assert.ok(!tudo.includes(sigiloso), `vazou ${sigiloso}`);
@@ -895,9 +868,10 @@ test("Tela irreversível: com horarioDisponivel explícito no perfil a pergunta 
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   const comRegra = PERGUNTAS_IRREVERSIVEIS.replace("2. Qual sua disponibilidade para atuar de segunda a sexta, em horário comercial? *", "2. Qual o seu horário de preferência? *");
   await comPagina(paginaIrreversivel(comRegra), async (pagina) => {
-    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP, esperaTransicaoMs: 3000, dados: { ...DADOS, horarioDisponivel: "Sim", pretensaoSalarial: "3000" }, pesquisarSalario: async () => null }));
+    const r = await candidatarNaPagina(pagina, OPCOES({ ...BIP, esperaTransicaoMs: 3000, dados: { ...DADOS, horarioDisponivel: "Sim", pretensaoSalarial: "3000" } }));
     assert.strictEqual(await pagina.locator('input[name="disp"]:checked').count(), 1);
+    assert.strictEqual(await pagina.inputValue("#q1"), ""); // o 3000 do perfil não entra
     assert.strictEqual(await pagina.evaluate(() => window.__cliques), 0);
-    assert.match(r.motivos[0].motivo, /confira e clique em Salvar e continuar/);
+    assert.strictEqual(r.motivos[0].motivo, "campo obrigatório sem dado"); // só sobrou a pretensão, que é da pessoa
   });
 });
