@@ -70,6 +70,10 @@ Radar ──► Currículo sob medida ──► Candidatura
 Dashboard: lê output/ e chama a CLI    Extensão: independente, só preenche
 ```
 
+## Demo hospedada (backend de verdade, dados fictícios)
+
+`Dockerfile` e `render.yaml` sobem `dashboard/servidor-demo.js`: o front real do Dashboard servido por uma API Node própria, só com os dados fictícios de `demo-publica/dados/`. É somente leitura, sem CLI, sem currículo real e sem chave de LLM; o Assistente IA responde com eventos pré-gravados. Para rodar local: `docker build -t preenche-vaga-demo . && docker run -p 4173:4173 preenche-vaga-demo`. No Render: *New → Blueprint* apontando para este repositório.
+
 ## Arquitetura
 
 ```mermaid
