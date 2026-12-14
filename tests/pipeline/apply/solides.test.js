@@ -142,3 +142,24 @@ test("habilidades com nível (Nenhum…Avançado) sem resposta viram lista para 
   assert.deepStrictEqual(habilidadesSemNivel(coleta), ["Python", "Programação"]); // a já respondida e a pergunta sem níveis ficam de fora
   assert.deepStrictEqual(habilidadesSemNivel({ campos: [] }), []);
 });
+
+test("habilidades: no formato real da Sólides (rótulo próprio \"0\"..\"3\", nível em textos) também aparecem como sem resposta", () => {
+  const real = (grupo, i, marcado = false) => ({ tipo: "radio", aparece: true, grupo, pergunta: "Avançado", rotuloProprio: String(i), textos: ["", ["Nenhum", "Básico", "Intermediário", "Avançado"][i], grupo], marcado });
+  const grupoReal = (grupo, marcadoEm = -1) => [0, 1, 2, 3].map((i) => real(grupo, i, i === marcadoEm));
+  const coleta = { campos: [...grupoReal("skills.0.level"), ...grupoReal("skills.1.level", 2), ...grupoReal("skills.2.level")] };
+  assert.deepStrictEqual(habilidadesSemNivel(coleta), ["habilidade 1", "habilidade 2"]); // a do meio já tem resposta
+});
+
+test("Sólides, aba outras informações: pretensão com máscara \"R$ \" conta como vazia e a cidade (que o CEP não completa) vem dos dados da pessoa", async (t) => {
+  if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
+  const html = `<body><input name="other.zipCode" value="70000-000"><input name="other.street" value="Rua Exemplo"><input name="other.salaryExpectation" value="R$ ">
+    <select name="other.city"><option value="">Selecione...</option><option value="1">Brasília</option><option value="2">Taguatinga</option></select></body>`;
+  await comPaginaSolides(html, "https://perfil.vagas.solides.com.br/curriculo?aba=outras-informacoes", async (pagina) => {
+    const r = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: { cidade: "Brasilia", pretensaoSalarial: "1500" } });
+    assert.deepStrictEqual(r.motivos, []);
+    assert.strictEqual(await pagina.locator('[name="other.salaryExpectation"]').inputValue(), "R$ 1.500,00");
+    assert.strictEqual(await pagina.locator('[name="other.city"]').inputValue(), "1"); // "Brasilia" sem acento acha "Brasília"
+    const sem_cidade = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: {} });
+    assert.deepStrictEqual(sem_cidade.motivos, []); // já preenchidos: nada a refazer
+  });
+});

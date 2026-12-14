@@ -35,11 +35,11 @@ const semRegraDeDisponibilidade = (textos, dados) =>
 /**
  * Decide o que fazer com cada campo. Pura: sem página, sem rede, sem escrita.
  * @param {ReturnType<typeof coletar>} coleta
- * @param {{ dados: Record<string, string>, temCv: boolean }} contexto
+ * @param {{ dados: Record<string, string>, temCv: boolean, ignorarAnexo?: boolean }} contexto
  * `emAberto`: perguntas deixadas de propósito sem resposta (disponibilidade sem regra). `resumo`: "pergunta -> resposta" do que será preenchido, sem dados sigilosos.
  * @returns {{ acoes: any[], motivos: Motivo[], emAberto: string[], resumo: { pergunta: string, resposta: string | null, acao?: any }[] }}
  */
-function planejar(coleta, { dados, temCv }) {
+function planejar(coleta, { dados, temCv, ignorarAnexo = false }) {
   /** @type {any[]} */ const acoes = [];
   /** @type {Motivo[]} */ const motivos = [];
   const pendencia = (/** @type {string} */ motivo, /** @type {string} */ campo) => motivos.push({ motivo, campo });
@@ -61,7 +61,7 @@ function planejar(coleta, { dados, temCv }) {
       if (soImagem(c)) continue; // foto
       const ehCv = ehCampoDeCv(c.textos) || /pdf|doc/i.test(c.accept || "") || arquivos.length === 1;
       if (ehCv && !cvAnexado) {
-        if (temCv) { acoes.push({ tipo: "anexar", idx: c.idx }); cvAnexado = true; } else pendencia("CV não encontrado", nomeDoCampo(c.textos));
+        if (temCv) { acoes.push({ tipo: "anexar", idx: c.idx }); cvAnexado = true; } else if (!ignorarAnexo) pendencia("CV não encontrado", nomeDoCampo(c.textos));
       } else if (c.obrigatorio) pendencia("anexo obrigatório sem arquivo", nomeDoCampo(c.textos));
     } else if (c.tipo === "checkbox") {
       const textos = [c.rotuloProprio, c.pergunta, ...c.textos];
@@ -626,7 +626,8 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
       const achado = await pesquisarSalario({ empresa, cargo }).catch(() => null); // sem rede ou sem chave: segue com o dado do Complementar
       if (achado) { dadosDaEtapa = { ...dados, pretensaoSalarial: String(achado.valor) }; salarioUsado = achado; }
     }
-    const plano = planejar(coleta, { dados: dadosDaEtapa, temCv: Boolean(cvPath) });
+    // Cadastro da Sólides: o motor preenche experiências e formações do Perfil, então não anexa o PDF (o "Importe o seu currículo" é opcional e traz formações sem o ano, que ficam em vermelho e travam o Avançar).
+    const plano = planejar(coleta, { dados: dadosDaEtapa, temCv: Boolean(cvPath) && !ehPerfilDaSolides(page.url()), ignorarAnexo: ehPerfilDaSolides(page.url()) });
     const feito = await aplicar(page, plano.acoes, cvPath);
     preenchidos += feito.feitos;
     // Cadastro de currículo da Sólides: resumo, experiência, formação, endereço e pretensão (o que o planejador genérico não cobre).

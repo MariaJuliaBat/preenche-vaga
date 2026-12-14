@@ -332,7 +332,7 @@ test("Sólides: clica em 'Candidatura completa' (ícone colado no texto) e nunca
   });
 });
 
-test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário, clica em Avançar e preenche a 2ª etapa com o currículo; AUTO_SUBMIT=false não envia", async (t) => {
+test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário, clica em Avançar e preenche a 2ª etapa sem anexar o currículo; AUTO_SUBMIT=false não envia", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   const etapa1 = `<h1>Sobre você</h1><form><label for="e">E-mail</label><input id="e" name="about.email" type="email">
     <label for="s">E-mail secundário</label><input id="s" name="about.secondaryEmail" type="email">
@@ -353,7 +353,7 @@ test("Sólides (perfil): preenche a 1ª etapa sem o e-mail no campo secundário,
     const r = await candidatarNaPagina(pagina, opcoes);
     assert.strictEqual(r.motivos[0].motivo, "envio desligado (AUTO_SUBMIT=false)");
     assert.ok(pagina.url().endsWith("/etapa2")); // avançou
-    assert.strictEqual(await pagina.locator("#cv").evaluate((el) => el.files[0]?.name), path.basename(opcoes.cvPath)); // 2ª etapa: currículo anexado
+    assert.strictEqual(await pagina.locator("#cv").evaluate((el) => el.files.length), 0); // 2ª etapa: na Sólides o currículo NÃO é anexado (o importador deixa formações sem o ano); o motor preenche pelo Perfil
     assert.strictEqual(await pagina.locator("#c").inputValue(), "Brasília");
     await pagina.goBack();
     assert.strictEqual(await pagina.locator("#e").inputValue(), "ana@exemplo.com");

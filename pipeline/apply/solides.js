@@ -92,18 +92,20 @@ function formacoesParaSolides(perfil) {
  * habilidade e a Sólides trata a resposta como eliminatória: escolher um nível seria inventar um fato, então só a pessoa responde.
  * @param {any} coleta resultado de coletar() @returns {string[]} nomes das habilidades sem resposta
  */
+const NIVEIS_DA_SOLIDES = ["nenhum", "basico", "intermediario", "avancado"];
 function habilidadesSemNivel(coleta) {
   /** @type {Map<string, { nome: string, textos: string[], marcado: boolean }>} */ const grupos = new Map();
   for (const c of coleta.campos || []) {
     if (c.tipo !== "radio" || !c.aparece) continue;
     const g = grupos.get(c.grupo) || { nome: String(c.pergunta || "").trim(), textos: [], marcado: false };
-    g.textos.push(sem(c.rotuloProprio));
+    // Na página real da Sólides o rótulo próprio do radio vem como "0".."3" (o valor) e o texto do nível ("Nenhum"…"Avançado") vem em c.textos.
+    g.textos.push(sem(c.rotuloProprio), ...(c.textos || []).map(sem));
     g.marcado = g.marcado || Boolean(c.marcado);
     grupos.set(c.grupo, g);
   }
   return [...grupos.values()]
     .filter((g) => !g.marcado && g.textos.includes("nenhum") && g.textos.includes("avancado"))
-    .map((g) => g.nome || "(habilidade sem nome)");
+    .map((g, i) => (g.nome && !NIVEIS_DA_SOLIDES.includes(sem(g.nome)) ? g.nome : `habilidade ${i + 1}`)); // na página real o "nome" do grupo vem como o último nível (Avançado), então vira "habilidade N"
 }
 
 /** Valor em reais como a Sólides pede: "R$ 1.500,00". @param {string} texto @returns {string | null} */
@@ -220,10 +222,33 @@ async function etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario,
       feitos += 1; anotar("Sólides: endereço preenchido pelo CEP");
     } else motivos.push({ motivo: "campo obrigatório sem dado", campo: "CEP (acrescente \"cep\" em secrets/dados-complementares.json)" });
   }
+  // A Sólides completa estado, bairro e rua pelo CEP, mas deixa a cidade em "Selecione...": escolhe a cidade que já está nos dados da pessoa (nunca chuta).
+  const cidadeSelect = page.locator('select[name="other.city"]').first();
+  if (await cidadeSelect.count() && !(await cidadeSelect.inputValue())) {
+    const cidade = String(dados.cidade || "").trim();
+    if (!cidade) motivos.push({ motivo: "campo obrigatório sem dado", campo: "Cidade" });
+    else {
+      // A lista de cidades demora a chegar (antes vem só "Sem opções"): espera aparecer a cidade da pessoa, até 6 s.
+      await page.waitForFunction((/** @type {string} */ alvo) => {
+        const norm = (/** @type {string} */ x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+        const sel = /** @type {any} */ (globalThis).document.querySelector('select[name="other.city"]');
+        return Boolean(sel && [...sel.options].some((/** @type {any} */ op) => norm(op.text) === norm(alvo)));
+      }, cidade, { timeout: 6000 }).catch(() => {});
+      const valorDaOpcao = await cidadeSelect.evaluate((/** @type {any} */ el, /** @type {string} */ alvo) => {
+        const norm = (/** @type {string} */ x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+        const achada = [...el.options].find((/** @type {any} */ op) => norm(op.text) === norm(alvo));
+        return achada ? achada.value : null;
+      }, cidade);
+      if (valorDaOpcao !== null) { await cidadeSelect.selectOption(valorDaOpcao, { timeout: 3000 }); feitos += 1; anotar(`Sólides: cidade escolhida (${cidade})`); }
+      else motivos.push({ motivo: "cidade não encontrada na lista da Sólides", campo: cidade });
+    }
+  }
   if (dados.numero && await vazio("other.number")) { await preencher(page, "other.number", dados.numero); feitos += 1; }
   if (dados.complemento && await vazio("other.complement")) { await preencher(page, "other.complement", dados.complemento); feitos += 1; }
 
-  if (await vazio("other.salaryExpectation")) {
+  // O campo de pretensão vem com a máscara "R$ " já escrita: sem nenhum dígito, está vazio.
+  const salarioSemDigito = (await page.locator('[name="other.salaryExpectation"]').count()) > 0 && !/\d/.test(await page.locator('[name="other.salaryExpectation"]').first().inputValue());
+  if (salarioSemDigito) {
     let valor = dados.pretensaoSalarial ? reais(dados.pretensaoSalarial) : null;
     if (!valor && pesquisarSalario) { const achado = await pesquisarSalario({ empresa, cargo }).catch(() => null); if (achado) valor = reais(String(achado.valor)); }
     if (valor) { await preencher(page, "other.salaryExpectation", valor); feitos += 1; anotar("Sólides: pretensão salarial preenchida"); }
