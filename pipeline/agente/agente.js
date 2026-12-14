@@ -5,6 +5,17 @@ const { pedirAnalise, ancorarAnalise } = require("./analise");
 
 const MAX_PASSOS_PADRAO = 5;
 
+/**
+ * Custo estimado em R$ de uma execução, a partir dos tokens. Os preços (R$ por 1 milhão de tokens) vêm do ambiente;
+ * sem eles o custo é 0 (nível gratuito da API). Não inclui a análise estruturada (2ª fase), como os tokens.
+ * @param {{ entrada: number, saida: number }} tokens
+ */
+function custoEstimadoBRL(tokens) {
+  const pe = Number(process.env.GEMINI_PRECO_ENTRADA_BRL_POR_MTOK) || 0;
+  const ps = Number(process.env.GEMINI_PRECO_SAIDA_BRL_POR_MTOK) || 0;
+  return Number(((tokens.entrada * pe + tokens.saida * ps) / 1e6).toFixed(6));
+}
+
 const PEDIDO_DE_ANALISE = "Agora devolva a Análise de Aderência no formato pedido, usando só o que as ferramentas trouxeram. "
   + "Se a Candidata trouxe uma pergunta aberta de formulário, escreva o rascunhoResposta; senão use null. "
   + "Em cada evidência, copie um trecho literal da Base ou do Perfil.";
@@ -95,7 +106,7 @@ function criarAgente({ cliente, ferramentas, maxPassos = MAX_PASSOS_PADRAO, regi
         ok = false;
         emitir({ tipo: "erro", mensagem: erro instanceof Error ? erro.message : "Falha no Agente." });
       }
-      gravar({ tipo: "execucao", modo, ok, passos, ferramentas: [...new Set(usadas)], tokens, duracaoMs: Date.now() - inicio });
+      gravar({ tipo: "execucao", modo, ok, passos, ferramentas: [...new Set(usadas)], tokens, custoEstimadoBRL: custoEstimadoBRL(tokens), duracaoMs: Date.now() - inicio });
       emitir({ tipo: "fim", ok, passos, ferramentas: [...new Set(usadas)] });
       return { ok, passos, ferramentas: usadas };
     }
@@ -122,4 +133,4 @@ function criarAgenteDoProjeto({ raiz, pastaSaida, env, cliente, rag }) {
   });
 }
 
-module.exports = { criarAgente, criarAgenteDoProjeto, MAX_PASSOS_PADRAO };
+module.exports = { custoEstimadoBRL, criarAgente, criarAgenteDoProjeto, MAX_PASSOS_PADRAO };

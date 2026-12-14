@@ -172,3 +172,14 @@ test("Log: a execução registra os tokens de entrada e saída somados nos passo
   await criarAgente({ cliente: clienteFalso({ roteiro: [[chunk({ text: "oi" })]] }), ferramentas: ferramentas(), registrar: (l) => semUso.push(l) }).executar({ pergunta: "oi" });
   assert.deepStrictEqual(semUso.find((l) => l.tipo === "execucao").tokens, { entrada: 0, saida: 0 });
 });
+
+test("Log: custoEstimadoBRL usa os preços do ambiente (R$ por 1M de tokens) e vale 0 sem eles", () => {
+  const { custoEstimadoBRL } = require("../../../pipeline/agente/agente");
+  const antes = { e: process.env.GEMINI_PRECO_ENTRADA_BRL_POR_MTOK, s: process.env.GEMINI_PRECO_SAIDA_BRL_POR_MTOK };
+  delete process.env.GEMINI_PRECO_ENTRADA_BRL_POR_MTOK; delete process.env.GEMINI_PRECO_SAIDA_BRL_POR_MTOK;
+  assert.strictEqual(custoEstimadoBRL({ entrada: 1000, saida: 1000 }), 0);
+  process.env.GEMINI_PRECO_ENTRADA_BRL_POR_MTOK = "1"; process.env.GEMINI_PRECO_SAIDA_BRL_POR_MTOK = "4";
+  assert.strictEqual(custoEstimadoBRL({ entrada: 1_000_000, saida: 500_000 }), 3);
+  if (antes.e === undefined) delete process.env.GEMINI_PRECO_ENTRADA_BRL_POR_MTOK; else process.env.GEMINI_PRECO_ENTRADA_BRL_POR_MTOK = antes.e;
+  if (antes.s === undefined) delete process.env.GEMINI_PRECO_SAIDA_BRL_POR_MTOK; else process.env.GEMINI_PRECO_SAIDA_BRL_POR_MTOK = antes.s;
+});

@@ -1,5 +1,7 @@
 # Preenche Vaga
 
+🇬🇧 [English version](README.en.md)
+
 Quem procura emprego preenche os mesmos dados (nome, contato, experiência,
 formação) dezenas de vezes, em sites diferentes, e isso toma horas que
 poderiam ir para preparar entrevistas. O Preenche Vaga guarda o currículo
