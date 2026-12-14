@@ -680,7 +680,7 @@ test("Gupy 'Dados adicionais': pergunta obrigatória sem regra na etapa seguinte
     const r = await candidatarNaPagina(pagina, OPCOES({ ...SEM_ENVIO, esperaTransicaoMs: 2000 }));
     assert.strictEqual(r.resultado, "pendencia");
     assert.strictEqual(r.motivos[0].motivo, "campo obrigatório sem dado");
-    assert.strictEqual(r.motivos[0].campo, "q1"); // o campo da pretensão, deixado em branco
+    assert.match(r.motivos[0].campo, /pretensão salarial/i);
     assert.strictEqual(await pagina.evaluate(() => window.__cliques), 1); // não clicou em Salvar e continuar de novo
     assert.strictEqual(await pagina.evaluate(() => document.querySelector("input[name=sal]:checked")), null); // nada chutado
   });
