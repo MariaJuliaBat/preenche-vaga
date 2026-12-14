@@ -2,7 +2,7 @@
 
 > Full documentation is in Portuguese: [README.MD](README.MD). This page summarizes the project for non-Portuguese readers.
 
-**Live demo (fictional data, read-only):** https://mariajuliabat.github.io/preenche-vaga/ · **Architecture decisions:** [`docs/adr/`](docs/adr/README.md)
+**Live product (Node backend + frontend, fictional data, read-only):** https://preenche-vaga-demo.onrender.com (free tier: first visit may take ~50 s to wake up) · **Static demo:** https://mariajuliabat.github.io/preenche-vaga/ · **Architecture decisions:** [`docs/adr/`](docs/adr/README.md)
 
 ## The problem
 
