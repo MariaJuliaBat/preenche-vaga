@@ -9,7 +9,8 @@ uma única vez e completa esses formulários automaticamente em poucos segundos.
 A pessoa continua no controle: revisa tudo e decide quando enviar.
 Assim, ela consegue se candidatar a mais vagas, com menos cansaço e menos erros de digitação.
 
-**Demonstração online (dados fictícios, somente leitura):** https://mariajuliabat.github.io/preenche-vaga/
+**Produto no ar (backend Node + front, dados fictícios, somente leitura):** https://preenche-vaga-demo.onrender.com (plano grátis: a primeira visita pode levar ~50 s para acordar)
+· **Demo estática:** https://mariajuliabat.github.io/preenche-vaga/
 · **Decisões de arquitetura:** [`docs/adr/`](docs/adr/README.md)
 · **Escopo e os 4 estágios de maturidade:** [`docs/escopo-projeto-final.md`](docs/escopo-projeto-final.md)
 
