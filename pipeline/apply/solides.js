@@ -207,7 +207,7 @@ async function etapaDeExperiencias(page, { perfil, anotar }) {
  * Sem CEP nos Dados Complementares vira Pendência com o nome do campo (nunca chuta endereço).
  * @param {any} page @param {{ dados: Record<string, string>, anotar: (l: string) => void, pesquisarSalario?: (v: { empresa: string, cargo: string }) => Promise<{ valor: number } | null>, empresa?: string, cargo?: string }} ctx
  */
-async function etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario, empresa = "", cargo = "" }) {
+async function etapaDeOutrasInformacoes(page, { dados, anotar }) {
   /** @type {{ motivo: string, campo?: string }[]} */ const motivos = [];
   let feitos = 0;
   const vazio = async (/** @type {string} */ name) => (await page.locator(`[name="${name}"]`).count()) > 0 && !(await page.locator(`[name="${name}"]`).first().inputValue()).trim();
@@ -246,14 +246,8 @@ async function etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario,
   if (dados.numero && await vazio("other.number")) { await preencher(page, "other.number", dados.numero); feitos += 1; }
   if (dados.complemento && await vazio("other.complement")) { await preencher(page, "other.complement", dados.complemento); feitos += 1; }
 
-  // O campo de pretensão vem com a máscara "R$ " já escrita: sem nenhum dígito, está vazio.
-  const salarioSemDigito = (await page.locator('[name="other.salaryExpectation"]').count()) > 0 && !/\d/.test(await page.locator('[name="other.salaryExpectation"]').first().inputValue());
-  if (salarioSemDigito) {
-    let valor = dados.pretensaoSalarial ? reais(dados.pretensaoSalarial) : null;
-    if (!valor && pesquisarSalario) { const achado = await pesquisarSalario({ empresa, cargo }).catch(() => null); if (achado) valor = reais(String(achado.valor)); }
-    if (valor) { await preencher(page, "other.salaryExpectation", valor); feitos += 1; anotar("Sólides: pretensão salarial preenchida"); }
-    else motivos.push({ motivo: "campo obrigatório sem dado", campo: "Pretensão salarial" });
-  }
+  // Pretensão salarial é decisão da pessoa: o robô nunca preenche. Se for obrigatória, a checagem de campos inválidos para como Pendência.
+  if ((await page.locator('[name="other.salaryExpectation"]').count()) > 0) anotar("Sólides: deixei a pretensão salarial em branco (você preenche)");
   return { feitos, motivos };
 }
 
@@ -263,11 +257,11 @@ async function etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario,
  * @param {{ perfil: any, dados: Record<string, string>, anotar?: (l: string) => void, pesquisarSalario?: any, empresa?: string, cargo?: string }} ctx
  * @returns {Promise<{ feitos: number, motivos: { motivo: string, campo?: string }[] }>}
  */
-async function preencherPerfilDaSolides(page, { perfil, dados, anotar = () => {}, pesquisarSalario, empresa, cargo }) {
+async function preencherPerfilDaSolides(page, { perfil, dados, anotar = () => {} }) {
   const aba = abaDoPerfil(page.url());
   try {
     if (aba === "experiencias") return await etapaDeExperiencias(page, { perfil, anotar });
-    if (aba === "outras-informacoes") return await etapaDeOutrasInformacoes(page, { dados, anotar, pesquisarSalario, empresa, cargo });
+    if (aba === "outras-informacoes") return await etapaDeOutrasInformacoes(page, { dados, anotar });
   } catch {
     return { feitos: 0, motivos: [{ motivo: "erro ao preencher o cadastro da Sólides", campo: aba }] };
   }

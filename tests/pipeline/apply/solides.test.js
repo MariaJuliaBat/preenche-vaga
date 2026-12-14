@@ -119,18 +119,18 @@ test("Sólides, aba experiências: preenche o resumo, adiciona experiências e f
   });
 });
 
-test("Sólides, aba outras informações: CEP completa a rua, número e pretensão entram; sem CEP vira Pendência (nunca chuta endereço)", async (t) => {
+test("Sólides, aba outras informações: CEP completa a rua e o número entra; a pretensão salarial NUNCA é preenchida; sem CEP vira Pendência (nunca chuta endereço)", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   await comPaginaSolides(PAGINA_OUTRAS, "https://perfil.vagas.solides.com.br/curriculo?aba=outras-informacoes", async (pagina) => {
     const r = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: { cep: "70000-000", numero: "85", pretensaoSalarial: "1500" } });
     assert.deepStrictEqual(r.motivos, []);
     assert.strictEqual(await pagina.locator('[name="other.street"]').inputValue(), "Rua Exemplo");
     assert.strictEqual(await pagina.locator('[name="other.number"]').inputValue(), "85");
-    assert.strictEqual(await pagina.locator('[name="other.salaryExpectation"]').inputValue(), "R$ 1.500,00");
+    assert.strictEqual(await pagina.locator('[name="other.salaryExpectation"]').inputValue(), ""); // mesmo com dado no Complementar: decisão da pessoa
   });
   await comPaginaSolides(PAGINA_OUTRAS, "https://perfil.vagas.solides.com.br/curriculo?aba=outras-informacoes", async (pagina) => {
     const r = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: {} });
-    assert.deepStrictEqual(r.motivos.map((m) => m.campo?.split(" ")[0]), ["CEP", "Pretensão"]);
+    assert.deepStrictEqual(r.motivos.map((m) => m.campo?.split(" ")[0]), ["CEP"]); // pretensão em branco não é motivo do robô: a checagem de campos obrigatórios decide
     assert.strictEqual(await pagina.locator('[name="other.street"]').inputValue(), "");
   });
 });
@@ -150,14 +150,14 @@ test("habilidades: no formato real da Sólides (rótulo próprio \"0\"..\"3\", n
   assert.deepStrictEqual(habilidadesSemNivel(coleta), ["habilidade 1", "habilidade 2"]); // a do meio já tem resposta
 });
 
-test("Sólides, aba outras informações: pretensão com máscara \"R$ \" conta como vazia e a cidade (que o CEP não completa) vem dos dados da pessoa", async (t) => {
+test("Sólides, aba outras informações: a pretensão (máscara \"R$ \") fica em branco e a cidade (que o CEP não completa) vem dos dados da pessoa", async (t) => {
   if (!(await navegadorDisponivel())) return t.skip("sem Chrome ou Edge");
   const html = `<body><input name="other.zipCode" value="70000-000"><input name="other.street" value="Rua Exemplo"><input name="other.salaryExpectation" value="R$ ">
     <select name="other.city"><option value="">Selecione...</option><option value="1">Brasília</option><option value="2">Taguatinga</option></select></body>`;
   await comPaginaSolides(html, "https://perfil.vagas.solides.com.br/curriculo?aba=outras-informacoes", async (pagina) => {
     const r = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: { cidade: "Brasilia", pretensaoSalarial: "1500" } });
     assert.deepStrictEqual(r.motivos, []);
-    assert.strictEqual(await pagina.locator('[name="other.salaryExpectation"]').inputValue(), "R$ 1.500,00");
+    assert.strictEqual(await pagina.locator('[name="other.salaryExpectation"]').inputValue(), "R$ "); // nunca preenchida pelo robô
     assert.strictEqual(await pagina.locator('[name="other.city"]').inputValue(), "1"); // "Brasilia" sem acento acha "Brasília"
     const sem_cidade = await preencherPerfilDaSolides(pagina, { perfil: PERFIL, dados: {} });
     assert.deepStrictEqual(sem_cidade.motivos, []); // já preenchidos: nada a refazer

@@ -548,7 +548,10 @@ function bloqueioDaPagina(coleta) {
  * @param {{ dados: Record<string, string>, cvPath: string | null, enviar: boolean, dryRun: boolean, recibo: { pasta: string, base: string }, dominiosPermitidos: string[], generico?: boolean, perfil?: any, aguardarPessoaMs?: number, portal?: string | null, esperaDoCtaMs?: number, esperaTransicaoMs?: number, esperaContinuarMs?: number, cpf?: string, empresa?: string, cargo?: string, pesquisarSalario?: (vaga: { empresa: string, cargo: string }) => Promise<{ valor: number, fonte: string, detalhe: string } | null>, aoAnotar?: (linha: string) => void }} opcoes
  * @returns {Promise<ResultadoDaPagina>}
  */
-async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo, dominiosPermitidos, generico = false, perfil = null, aguardarPessoaMs = 0, portal = null, esperaDoCtaMs, esperaTransicaoMs, esperaContinuarMs, cpf = "", empresa = "", cargo = "", pesquisarSalario, aoAnotar }) {
+async function candidatarNaPagina(page, { dados: dadosBrutos, cvPath, enviar, dryRun, recibo, dominiosPermitidos, generico = false, perfil = null, aguardarPessoaMs = 0, portal = null, esperaDoCtaMs, esperaTransicaoMs, esperaContinuarMs, cpf = "", aoAnotar }) {
+  // Pretensão salarial é decisão da pessoa: o robô nunca preenche (nem do Complementar, nem por pesquisa na web). Campo obrigatório vira Pendência.
+  const dados = { ...dadosBrutos };
+  delete dados.pretensaoSalarial;
   let preenchidos = 0;
   /** @type {string[]} */ const trilha = [];
   const anotar = (/** @type {string} */ linha) => { trilha.push(linha); aoAnotar?.(linha); };
@@ -610,7 +613,6 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
 
   // Gupy: "Dados adicionais" e outras etapas intermediárias ("Salvar e continuar", no máximo 4). Qualquer outro portal roda esta volta uma vez só.
   let avancos = 0;
-  /** @type {{ valor: number, fonte: string, detalhe: string } | null} */ let salarioUsado = null;
   for (;;) {
     // A18/A19/A21: antes de escrever qualquer coisa, olha todos os textos como DADO.
     const textosDosCampos = coleta.campos.flatMap((/** @type {any} */ c) => [...c.textos, c.pergunta, c.rotuloProprio, ...c.opcoes.map((/** @type {any} */ o) => o.texto)]).filter(Boolean);
@@ -618,21 +620,13 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
     if (trecho) return parar([{ motivo: "texto suspeito", campo: trecho.slice(0, 80) }]);
     if (pedidoSuspeito(textosDosCampos)) return parar([{ motivo: "pedido suspeito (pagamento ou dado bancário)" }]);
 
-    // Pretensão salarial (pergunta da empresa): média pesquisada para a empresa e o cargo; sem pesquisa, vale o dado do Complementar.
-    // Campo já preenchido (pela pessoa ou por uma tentativa anterior) nunca é sobrescrito.
-    const campoSalarial = coleta.campos.find((/** @type {any} */ c) => ["text", "textarea", "number", "tel"].includes(c.tipo) && c.aparece && !c.valorAtual.trim() && reconhecerCampo([...c.textos, c.pergunta]) === "pretensaoSalarial");
-    let dadosDaEtapa = dados;
-    if (campoSalarial && pesquisarSalario) {
-      const achado = await pesquisarSalario({ empresa, cargo }).catch(() => null); // sem rede ou sem chave: segue com o dado do Complementar
-      if (achado) { dadosDaEtapa = { ...dados, pretensaoSalarial: String(achado.valor) }; salarioUsado = achado; }
-    }
     // Cadastro da Sólides: o motor preenche experiências e formações do Perfil, então não anexa o PDF (o "Importe o seu currículo" é opcional e traz formações sem o ano, que ficam em vermelho e travam o Avançar).
-    const plano = planejar(coleta, { dados: dadosDaEtapa, temCv: Boolean(cvPath) && !ehPerfilDaSolides(page.url()), ignorarAnexo: ehPerfilDaSolides(page.url()) });
+    const plano = planejar(coleta, { dados, temCv: Boolean(cvPath) && !ehPerfilDaSolides(page.url()), ignorarAnexo: ehPerfilDaSolides(page.url()) });
     const feito = await aplicar(page, plano.acoes, cvPath);
     preenchidos += feito.feitos;
     // Cadastro de currículo da Sólides: resumo, experiência, formação, endereço e pretensão (o que o planejador genérico não cobre).
     if (ehPerfilDaSolides(page.url()) && perfil) {
-      const extra = await preencherPerfilDaSolides(page, { perfil, dados, anotar, pesquisarSalario, empresa, cargo });
+      const extra = await preencherPerfilDaSolides(page, { perfil, dados, anotar });
       preenchidos += extra.feitos;
       feito.motivos.push(...extra.motivos);
       let semNivel = habilidadesSemNivel(coleta);
@@ -682,7 +676,6 @@ async function candidatarNaPagina(page, { dados, cvPath, enviar, dryRun, recibo,
       if (passo) {
         // Valor pesquisado (dado público, não do Complementar) vai junto do aviso: é o que a pessoa precisa conferir antes de salvar.
         if (passo.motivo === MOTIVO_DE_REVISAO) resumirTela();
-        if (passo.motivo === MOTIVO_DE_REVISAO && salarioUsado) return parar([{ ...passo, campo: `pretensão salarial R$ ${salarioUsado.valor} (${salarioUsado.fonte === "cache" ? "média pesquisada antes" : "média pesquisada"})` }]);
         return parar([passo]);
       }
     }
