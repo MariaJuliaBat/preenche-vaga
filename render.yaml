@@ -1,0 +1,8 @@
+# Blueprint do Render: sobe a demo fictícia do Dashboard a partir do Dockerfile. Sem segredos nem variáveis obrigatórias.
+services:
+  - type: web
+    name: preenche-vaga-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
